@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}MoneyMates – Gemeinsame Ausgaben abrechnen{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-5">
+  <div class="col-md-8 text-center">
+    <i class="bi bi-cash-coin display-1 text-primary"></i>
+    <h1 class="mt-3 fw-bold">MoneyMates</h1>
+    <p class="lead text-muted">Gemeinsame Ausgaben einfach erfassen und automatisch abrechnen lassen – für Urlaub, WG, Freunde oder Projekte.</p>
+    <div class="d-flex justify-content-center gap-3 mt-4">
+      <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg">
+        <i class="bi bi-person-plus me-1"></i>Jetzt registrieren
+      </a>
+      <a href="{{ url_for('auth.login') }}" class="btn btn-outline-primary btn-lg">
+        <i class="bi bi-box-arrow-in-right me-1"></i>Anmelden
+      </a>
+    </div>
+  </div>
+</div>
+
+<div class="row mt-5 g-4">
+  <div class="col-md-4">
+    <div class="card h-100 border-0 shadow-sm text-center p-3">
+      <div class="card-body">
+        <i class="bi bi-people-fill fs-1 text-primary mb-3"></i>
+        <h5 class="card-title">Gruppen erstellen</h5>
+        <p class="card-text text-muted">Lege Gruppen für Urlaub, WG oder Projekte an und lade andere per Einladungscode ein.</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card h-100 border-0 shadow-sm text-center p-3">
+      <div class="card-body">
+        <i class="bi bi-receipt fs-1 text-primary mb-3"></i>
+        <h5 class="card-title">Ausgaben eintragen</h5>
+        <p class="card-text text-muted">Erfasse gemeinsame Ausgaben, wer gezahlt hat und wer beteiligt war.</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card h-100 border-0 shadow-sm text-center p-3">
+      <div class="card-body">
+        <i class="bi bi-calculator fs-1 text-primary mb-3"></i>
+        <h5 class="card-title">Automatisch abrechnen</h5>
+        <p class="card-text text-muted">MoneyMates berechnet, wer wem wie viel schuldet – einfach und übersichtlich.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}Gruppe beitreten – MoneyMates{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-5">
+    <div class="card shadow-sm border-0 mt-3">
+      <div class="card-body p-4">
+        <h2 class="card-title mb-4 fw-bold">
+          <i class="bi bi-link-45deg text-primary me-2"></i>Gruppe beitreten
+        </h2>
+        <p class="text-muted">Gib den Einladungscode ein, den du von einem Gruppenmitglied erhalten hast.</p>
+        <form method="post">
+          <div class="mb-4">
+            <label for="invite_code" class="form-label">Einladungscode</label>
+            <input type="text" class="form-control invite-code" id="invite_code" name="invite_code"
+                   placeholder="z. B. XK7Q2A8b"
+                   value="{{ request.form.invite_code or '' }}" required autofocus>
+          </div>
+          <button type="submit" class="btn btn-primary w-100">
+            <i class="bi bi-door-open me-1"></i>Beitreten
+          </button>
+        </form>
+        <hr>
+        <p class="text-center mb-0">
+          <a href="{{ url_for('groups.dashboard') }}">← Zurück zum Dashboard</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

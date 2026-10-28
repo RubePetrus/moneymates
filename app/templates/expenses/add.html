@@ -1,0 +1,136 @@
+{% extends 'base.html' %}
+{% block title %}Ausgabe eintragen – {{ group.name }} – MoneyMates{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="card shadow-sm border-0 mt-3">
+      <div class="card-body p-4">
+        <h2 class="card-title mb-1 fw-bold">
+          <i class="bi bi-plus-circle text-primary me-2"></i>Ausgabe eintragen
+        </h2>
+        <p class="text-muted mb-4">Gruppe: <strong>{{ group.name }}</strong></p>
+
+        <form method="post">
+          <div class="mb-3">
+            <label for="title" class="form-label">Titel / Beschreibung</label>
+            <input type="text" class="form-control" id="title" name="title"
+                   placeholder="z. B. Abendessen, Supermarkt …"
+                   value="{{ request.form.title or '' }}" required autofocus>
+          </div>
+
+          <div class="mb-3">
+            <label for="amount" class="form-label">Betrag (€)</label>
+            <div class="input-group">
+              <input type="number" step="0.01" min="0.01" class="form-control" id="amount" name="amount"
+                     placeholder="0.00" value="{{ request.form.amount or '' }}" required>
+              <span class="input-group-text">€</span>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label for="date" class="form-label">Datum</label>
+            <input type="date" class="form-control" id="date" name="date"
+                   value="{{ request.form.date or today.isoformat() }}" required>
+          </div>
+
+          <div class="mb-3">
+            <label for="paid_by" class="form-label">Gezahlt von</label>
+            <select class="form-select" id="paid_by" name="paid_by" required>
+              {% for member in members %}
+              <option value="{{ member.id }}"
+                {% if request.form.paid_by == member.id|string or (member.id == current_user.id and not request.form.paid_by) %}selected{% endif %}>
+                {{ member.username }}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- Aufteilungsart -->
+          <div class="mb-3">
+            <label class="form-label">Aufteilung</label>
+            <div class="d-flex gap-4">
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="split_type" id="split_equal"
+                       value="equal" {% if request.form.get('split_type', 'equal') == 'equal' %}checked{% endif %}>
+                <label class="form-check-label" for="split_equal">
+                  <i class="bi bi-distribute-horizontal me-1"></i>Gleichmäßig
+                </label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="split_type" id="split_custom"
+                       value="custom" {% if request.form.get('split_type') == 'custom' %}checked{% endif %}>
+                <label class="form-check-label" for="split_custom">
+                  <i class="bi bi-sliders me-1"></i>Individuell nach Betrag
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Beteiligte Personen -->
+          <div class="mb-4">
+            <label class="form-label">Beteiligte Personen</label>
+            <div class="border rounded p-3">
+              {% for member in members %}
+              <div class="d-flex align-items-center gap-3 mb-2">
+                <div class="form-check mb-0" style="min-width: 150px;">
+                  <input class="form-check-input participant-check" type="checkbox"
+                         name="participants" value="{{ member.id }}"
+                         id="part_{{ member.id }}"
+                         data-uid="{{ member.id }}"
+                         {% if not request.form.participants or member.id|string in request.form.getlist('participants') %}checked{% endif %}>
+                  <label class="form-check-label" for="part_{{ member.id }}">
+                    {{ member.username }}
+                  </label>
+                </div>
+                <div class="input-group input-group-sm custom-share-field" id="share_field_{{ member.id }}" style="max-width: 140px; display: none;">
+                  <input type="number" step="0.01" min="0.01"
+                         class="form-control" name="share_{{ member.id }}"
+                         id="share_{{ member.id }}"
+                         placeholder="0.00"
+                         value="{{ request.form.get('share_' ~ member.id, '') }}">
+                  <span class="input-group-text">€</span>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+            <div class="form-text" id="split-hint">Wähle alle Personen, die sich diese Ausgabe teilen.</div>
+          </div>
+
+          <button type="submit" class="btn btn-primary w-100">
+            <i class="bi bi-check-lg me-1"></i>Ausgabe speichern
+          </button>
+        </form>
+
+        <hr>
+        <p class="text-center mb-0">
+          <a href="{{ url_for('groups.detail', group_id=group.id) }}">← Zurück zur Gruppe</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function updateSplitMode() {
+    const isCustom = document.getElementById('split_custom').checked;
+    document.querySelectorAll('.custom-share-field').forEach(function(field) {
+      const uid = field.id.replace('share_field_', '');
+      const checkbox = document.getElementById('part_' + uid);
+      field.style.display = (isCustom && checkbox && checkbox.checked) ? 'flex' : 'none';
+    });
+    document.getElementById('split-hint').textContent = isCustom
+      ? 'Gib für jede beteiligte Person den individuellen Betrag ein. Die Summe muss dem Gesamtbetrag entsprechen.'
+      : 'Wähle alle Personen, die sich diese Ausgabe teilen.';
+  }
+
+  document.getElementById('split_equal').addEventListener('change', updateSplitMode);
+  document.getElementById('split_custom').addEventListener('change', updateSplitMode);
+
+  document.querySelectorAll('.participant-check').forEach(function(checkbox) {
+    checkbox.addEventListener('change', updateSplitMode);
+  });
+
+  updateSplitMode();
+</script>
+{% endblock %}

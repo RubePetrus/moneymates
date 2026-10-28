@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+{% block title %}Ausgleichszahlungen – {{ group.name }} – MoneyMates{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h2 class="fw-bold mb-1">
+    <i class="bi bi-arrow-left-right text-primary me-2"></i>Abrechnung: {{ group.name }}
+  </h2>
+  <a href="{{ url_for('groups.detail', group_id=group.id) }}" class="text-muted small">← Zurück zur Gruppe</a>
+</div>
+
+<div class="row g-4">
+  <!-- Netto-Salden -->
+  <div class="col-md-5">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-transparent fw-semibold border-0 pt-3">
+        <i class="bi bi-bar-chart text-primary me-1"></i>Netto-Salden
+      </div>
+      {% if balances %}
+      <ul class="list-group list-group-flush">
+        {% for username, saldo_cents in balances %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          <span><i class="bi bi-person-circle text-secondary me-2"></i>{{ username }}</span>
+          <span class="{% if saldo_cents > 0 %}balance-positive{% elif saldo_cents < 0 %}balance-negative{% else %}balance-zero{% endif %} fs-6">
+            {% if saldo_cents > 0 %}
+              <i class="bi bi-arrow-up-circle-fill me-1"></i>+{{ "%.2f"|format(saldo_cents / 100) }} €
+            {% elif saldo_cents < 0 %}
+              <i class="bi bi-arrow-down-circle-fill me-1"></i>{{ "%.2f"|format(saldo_cents / 100) }} €
+            {% else %}
+              <i class="bi bi-dash-circle me-1"></i>0,00 €
+            {% endif %}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+      <div class="card-footer bg-transparent border-0 text-muted small">
+        <i class="bi bi-info-circle me-1"></i>
+        Positiver Saldo = bekommt Geld &nbsp;|&nbsp; Negativer Saldo = zahlt Geld
+      </div>
+      {% else %}
+      <div class="card-body text-center text-muted">Noch keine Ausgaben vorhanden.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Ausgleichszahlungen -->
+  <div class="col-md-7">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-transparent fw-semibold border-0 pt-3">
+        <i class="bi bi-send text-success me-1"></i>Ausgleichszahlungen
+      </div>
+      {% if zahlungen %}
+      <ul class="list-group list-group-flush">
+        {% for schuldner, glaebiger, betrag_cents in zahlungen %}
+        <li class="list-group-item d-flex align-items-center gap-2">
+          <span class="badge bg-danger-subtle text-danger fw-normal">{{ schuldner }}</span>
+          <i class="bi bi-arrow-right text-muted"></i>
+          <span class="badge bg-success-subtle text-success fw-normal">{{ glaebiger }}</span>
+          <span class="ms-auto fw-bold text-dark">{{ "%.2f"|format(betrag_cents / 100) }} €</span>
+        </li>
+        {% endfor %}
+      </ul>
+      <div class="card-footer bg-transparent border-0 text-muted small">
+        <i class="bi bi-check-circle text-success me-1"></i>
+        Nach diesen Zahlungen sind alle Salden ausgeglichen.
+      </div>
+      {% else %}
+      <div class="card-body text-center text-muted py-4">
+        <i class="bi bi-check-circle-fill text-success display-5"></i>
+        <p class="mt-2 mb-0">Alles ausgeglichen – keine Zahlungen nötig!</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Eingetragene Begleichungen -->
+<div class="row g-4 mt-0">
+  <div class="col-12">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-transparent fw-semibold border-0 pt-3 d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-check2-circle text-success me-1"></i>Eingetragene Begleichungen</span>
+        <a href="{{ url_for('expenses.add_settlement', group_id=group.id) }}" class="btn btn-sm btn-success">
+          <i class="bi bi-plus-lg me-1"></i>Begleichung eintragen
+        </a>
+      </div>
+      {% if recorded_settlements %}
+      <ul class="list-group list-group-flush">
+        {% for s in recorded_settlements %}
+        {% set recipient = s.participants[0].user if s.participants else none %}
+        <li class="list-group-item d-flex align-items-center gap-2 flex-wrap">
+          <span class="text-muted small">{{ s.date.strftime('%d.%m.%Y') }}</span>
+          <span class="badge bg-danger-subtle text-danger fw-normal">{{ s.payer.username }}</span>
+          <i class="bi bi-arrow-right text-muted"></i>
+          <span class="badge bg-success-subtle text-success fw-normal">{{ recipient.username if recipient else '–' }}</span>
+          <span class="ms-auto fw-bold text-dark">{{ "%.2f"|format(s.amount_cents / 100) }} €</span>
+          {% if s.title != 'Begleichung' %}
+          <span class="text-muted small w-100 ps-1">{{ s.title }}</span>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="card-body text-center text-muted py-3">
+        <i class="bi bi-inbox me-1"></i>Noch keine Begleichungen eingetragen.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="mt-4 text-center">
+  <a href="{{ url_for('expenses.add', group_id=group.id) }}" class="btn btn-outline-primary me-2">
+    <i class="bi bi-plus-lg me-1"></i>Neue Ausgabe
+  </a>
+  <a href="{{ url_for('groups.dashboard') }}" class="btn btn-outline-secondary">
+    <i class="bi bi-grid me-1"></i>Dashboard
+  </a>
+</div>
+{% endblock %}
