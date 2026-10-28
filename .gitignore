@@ -1,0 +1,11 @@
+.venv/
+instance/
+__pycache__/
+*.pyc
+*.pyo
+
+
+# Claude Code local/project files
+.claude/
+CLAUDE.md
+CLAUDE.local.md
