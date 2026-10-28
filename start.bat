@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 echo === MoneyMates - Starte Anwendung ===
 echo.
 

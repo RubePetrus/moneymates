@@ -4,6 +4,7 @@ from flask_login import login_required, current_user
 from app import db
 from app.models import Group, GroupMember
 from app.helpers import get_member_group_or_403
+from app.currency.codes import DEFAULT_CURRENCY, get_currency
 
 groups_bp = Blueprint('groups', __name__)
 
@@ -11,9 +12,20 @@ groups_bp = Blueprint('groups', __name__)
 @groups_bp.route('/dashboard')
 @login_required
 def dashboard():
+    from app.routes.expenses import calculate_balances
     memberships = GroupMember.query.filter_by(user_id=current_user.id).all()
     groups = [m.group for m in memberships]
-    return render_template('groups/dashboard.html', groups=groups)
+    # Pro Gruppe: eigener Saldo und Summe der Ausgaben (ohne Begleichungen).
+    # Beträge verschiedener Gruppen werden bewusst nicht addiert (unterschiedliche Währungen möglich).
+    summaries = {}
+    for group in groups:
+        balances = dict(calculate_balances(group)) if group.expenses else {}
+        summaries[group.id] = {
+            'balance': balances.get(current_user.username, 0),
+            'total': sum(e.amount_cents for e in group.expenses if e.split_type != 'settlement'),
+            'count': sum(1 for e in group.expenses if e.split_type != 'settlement'),
+        }
+    return render_template('groups/dashboard.html', groups=groups, summaries=summaries)
 
 
 @groups_bp.route('/groups/create', methods=['GET', 'POST'])
@@ -25,9 +37,14 @@ def create():
             flash('Bitte einen Gruppennamen eingeben.', 'danger')
             return render_template('groups/create.html')
 
+        currency = (request.form.get('currency') or DEFAULT_CURRENCY).strip().upper()
+        if get_currency(currency) is None:
+            flash('Bitte eine gültige Abrechnungswährung auswählen.', 'danger')
+            return render_template('groups/create.html')
+
         invite_code = secrets.token_urlsafe(6)
 
-        group = Group(name=name, invite_code=invite_code, created_by=current_user.id)
+        group = Group(name=name, invite_code=invite_code, created_by=current_user.id, currency=currency)
         db.session.add(group)
         db.session.flush()
 

@@ -1,0 +1,443 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import avatar, group_header %}
+{% block title %}Beleg prüfen – {{ group.name }} – MoneyMates{% endblock %}
+
+{% macro item_row(index, item, members, kind_labels, currency) -%}
+{% set assigned = item.assignments|map(attribute='user_id')|list if item else [] %}
+{% set kind = item.kind if item else 'item' %}
+{% set default_all = item and kind == 'item' and not assigned %}
+<tr class="item-row{% if item and item.uncertain %} table-warning{% endif %}" data-index="{{ index }}">
+  <td style="min-width: 160px;">
+    <label class="visually-hidden" for="item-{{ index }}-description">Bezeichnung</label>
+    <input type="text" class="form-control form-control-sm" id="item-{{ index }}-description" name="item-{{ index }}-description"
+           value="{{ item.description if item else '' }}" maxlength="200" placeholder="Bezeichnung">
+    {% if item and item.uncertain %}
+    <input type="hidden" name="item-{{ index }}-uncertain" value="1">
+    <div class="form-check form-check-inline small mt-1 mb-0">
+      <input class="form-check-input" type="checkbox" id="item-{{ index }}-checked" name="item-{{ index }}-checked" value="1">
+      <label class="form-check-label text-warning-emphasis" for="item-{{ index }}-checked">
+        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>unsicher erkannt – geprüft
+      </label>
+    </div>
+    {% endif %}
+  </td>
+  <td style="width: 70px;" data-label="Menge">
+    <label class="visually-hidden" for="item-{{ index }}-quantity">Menge</label>
+    <input type="text" class="form-control form-control-sm" id="item-{{ index }}-quantity" name="item-{{ index }}-quantity"
+           value="{{ (item.quantity or '') if item else '' }}" maxlength="20" placeholder="Menge">
+  </td>
+  <td style="width: 120px;" data-label="Betrag">
+    <label class="visually-hidden" for="item-{{ index }}-total">Betrag</label>
+    <input type="text" inputmode="decimal" class="form-control form-control-sm text-end item-total{% if item and item.total_cents is none %} is-invalid{% endif %}"
+           id="item-{{ index }}-total" name="item-{{ index }}-total" value="{{ item.total_cents|amount_input(currency) if item else '' }}" placeholder="0.00">
+  </td>
+  <td style="width: 150px;" data-label="Art">
+    <label class="visually-hidden" for="item-{{ index }}-kind">Art</label>
+    <select class="form-select form-select-sm item-kind" id="item-{{ index }}-kind" name="item-{{ index }}-kind">
+      {% for key, label in kind_labels.items() %}
+      <option value="{{ key }}" {% if key == kind %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </td>
+  <td data-label="Wer?">
+    <div class="d-flex flex-wrap gap-1 align-items-center" role="group" aria-label="Zugeordnete Personen">
+      {% for m in members %}
+      <input type="checkbox" class="btn-check item-user" id="item-{{ index }}-user-{{ m.id }}" name="item-{{ index }}-users"
+             value="{{ m.id }}" autocomplete="off" {% if m.id in assigned or default_all %}checked{% endif %}>
+      <label class="btn btn-sm btn-outline-primary py-0 px-2" for="item-{{ index }}-user-{{ m.id }}">{{ m.username }}</label>
+      {% endfor %}
+      <button type="button" class="btn btn-sm btn-link py-0 px-1 toggle-all">alle</button>
+    </div>
+    <div class="form-text extra-hint mt-0" {% if kind == 'item' %}hidden{% endif %}>Keine Auswahl = anteilig nach Artikeln</div>
+  </td>
+  <td class="text-end" style="width: 44px;">
+    <button type="button" class="btn btn-sm btn-outline-danger remove-row" title="Position entfernen" aria-label="Position entfernen">
+      <i class="bi bi-trash" aria-hidden="true"></i>
+    </button>
+  </td>
+</tr>
+{%- endmacro %}
+
+{% block content %}
+{% set pending = receipt.status == 'pending' %}
+{% set simulated = receipt.provider == 'demo' and receipt.extraction_status == 'ok' %}
+<style>
+  /* Schmale Bildschirme: jede Position als gestapelte Karte statt Tabellenzeile */
+  @media (max-width: 767.98px) {
+    #item-table thead { display: none; }
+    #item-table tr.item-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: .5rem; padding: .75rem; border-bottom: 1px solid var(--mm-border); }
+    #item-table tr.item-row > td { display: block; width: auto !important; min-width: 0 !important; border: 0; padding: 0; background: transparent; }
+    #item-table tr.item-row > td:nth-child(1), #item-table tr.item-row > td:nth-child(5) { grid-column: 1 / -1; }
+    #item-table tr.item-row > td:nth-child(6) { grid-column: 4; grid-row: 2; }
+    #item-table tr.item-row > td[data-label]::before { content: attr(data-label); display: block; font-size: .75rem; color: var(--mm-muted); }
+  }
+</style>
+
+{{ group_header(group, 'receipts') }}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div>
+    <h2 class="h4 mb-0">{{ 'Beleg prüfen' if pending else 'Beleg (übernommen)' }}</h2>
+    <span class="small text-muted">Hochgeladen von {{ receipt.uploader.username }} am {{ receipt.created_at.strftime('%d.%m.%Y %H:%M') }}</span>
+  </div>
+  <a href="{{ url_for('receipts.index', group_id=group.id) }}" class="btn btn-light btn-sm"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Alle Belege</a>
+</div>
+
+{% if simulated %}
+<div class="alert alert-warning d-flex gap-2 align-items-start">
+  <i class="bi bi-magic mt-1" aria-hidden="true"></i>
+  <div><strong>Simulierte Erkennung (Demo-Modus).</strong> Die Positionen stammen aus den hinterlegten Daten dieses Demo-Belegs, nicht aus einer KI-Analyse. Prüfe und bearbeite sie wie bei einer echten Erkennung.</div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <!-- Bild und Erkennungsstatus -->
+  <div class="col-lg-4">
+    <div class="card p-3 mb-3">
+      {% if receipt.image_filename %}
+      <a href="{{ url_for('receipts.image', group_id=group.id, receipt_id=receipt.id) }}" target="_blank" rel="noopener">
+        <img src="{{ url_for('receipts.image', group_id=group.id, receipt_id=receipt.id) }}" alt="Foto des Belegs"
+             class="img-fluid rounded border" style="max-height: 520px; width: 100%; object-fit: contain; background: #fff;">
+      </a>
+      {% if can_manage %}
+      <form method="post" action="{{ url_for('receipts.delete_image', group_id=group.id, receipt_id=receipt.id) }}" class="mt-2"
+            onsubmit="return confirm('Originalbild dauerhaft löschen? Die erfassten Positionen bleiben erhalten.');">
+        {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+        <button type="submit" class="btn btn-sm btn-outline-danger w-100"><i class="bi bi-trash me-1" aria-hidden="true"></i>Originalbild löschen</button>
+      </form>
+      {% endif %}
+      {% else %}
+      <div class="mm-empty py-4">
+        <div class="mm-empty-icon"><i class="bi bi-image" aria-hidden="true"></i></div>
+        <p class="small mb-0">Originalbild gelöscht{% if receipt.image_deleted_at %} am {{ receipt.image_deleted_at.strftime('%d.%m.%Y %H:%M') }} (UTC){% endif %}{% if receipt.image_deleter %} von {{ receipt.image_deleter.username }}{% endif %}.</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card p-3 small">
+      <div class="fw-semibold mb-2">Erkennung</div>
+      {% if receipt.extraction_status == 'ok' %}
+        <div class="mb-1 {{ 'text-warning-emphasis' if simulated else 'balance-positive' }}"><i class="bi bi-magic me-1" aria-hidden="true"></i>{{ 'Simuliert (Demo-Daten)' if simulated else 'Automatisch erkannt' }}</div>
+      {% elif receipt.extraction_status == 'unreadable' %}
+        <div class="mb-1 text-warning-emphasis"><i class="bi bi-eye-slash me-1" aria-hidden="true"></i>Beleg nicht lesbar</div>
+      {% elif receipt.extraction_status == 'failed' %}
+        <div class="mb-1 balance-negative"><i class="bi bi-exclamation-octagon me-1" aria-hidden="true"></i>Erkennung fehlgeschlagen</div>
+      {% else %}
+        <div class="mb-1 text-muted"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Manuelle Erfassung</div>
+      {% endif %}
+      {% if receipt.extraction_message %}<p class="text-muted mb-2">{{ receipt.extraction_message }}</p>{% endif %}
+      {% if receipt.merchant %}<div>Händler: <strong>{{ receipt.merchant }}</strong></div>{% endif %}
+      {% if receipt.detected_total_cents is not none %}<div>Erkannter Gesamtbetrag: <strong class="mm-amount">{{ receipt.detected_total_cents|money(receipt_currency) }}</strong></div>{% endif %}
+      {% if receipt.tax_included is not none %}<div>Steuer in Preisen enthalten: {{ 'ja' if receipt.tax_included else 'nein' }}</div>{% endif %}
+
+      {% if pending %}
+      <div class="d-flex gap-2 mt-3 flex-wrap">
+        {% if receipt.image_filename %}
+        <form method="post" action="{{ url_for('receipts.retry', group_id=group.id, receipt_id=receipt.id) }}"
+              onsubmit="return confirm('Erkennung erneut ausführen? Deine Änderungen an den Positionen werden ersetzt.');">
+          {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+          <button type="submit" class="btn btn-sm btn-light"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Erneut erkennen</button>
+        </form>
+        {% endif %}
+        {% if can_manage %}
+        <form method="post" action="{{ url_for('receipts.discard', group_id=group.id, receipt_id=receipt.id) }}"
+              onsubmit="return confirm('Beleg verwerfen? Bild und Positionen werden gelöscht.');">
+          {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+          <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Verwerfen</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Prüfung -->
+  <div class="col-lg-8">
+    {% if not pending %}
+    {% set expense = receipt.expense %}
+    <div class="alert alert-success d-flex gap-2">
+      <i class="bi bi-check-circle-fill mt-1" aria-hidden="true"></i>
+      <div>
+        Dieser Beleg wurde am {{ receipt.confirmed_at.strftime('%d.%m.%Y') }} als Ausgabe
+        {% if expense %}„<strong>{{ expense.title }}</strong>“ ({{ expense.amount_cents|money(group.currency) }}){% endif %}
+        übernommen.
+        {% if expense and expense.is_converted %}<br><span class="small">Umgerechnet aus {{ expense.original_amount_minor|money(expense.original_currency) }} · 1 {{ expense.original_currency }} = {{ expense.exchange_rate|fx_rate }} {{ group.currency }} ({{ expense.rate_date.strftime('%d.%m.%Y') }}, {{ rate_source_labels.get(expense.rate_source, expense.rate_source) }})</span>{% endif %}
+        <a href="{{ url_for('groups.detail', group_id=group.id) }}" class="ms-1">Zur Gruppe</a>
+      </div>
+    </div>
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-sm mb-0 align-middle">
+          <thead><tr><th class="ps-3">Position</th><th>Art</th><th class="text-end">Betrag ({{ receipt_currency }})</th><th class="pe-3">Zugeordnet</th></tr></thead>
+          <tbody>
+            {% for item in receipt.items %}
+            <tr>
+              <td class="ps-3">{{ item.description }}{% if item.quantity %} <span class="text-muted">× {{ item.quantity }}</span>{% endif %}</td>
+              <td>{{ kind_labels.get(item.kind, item.kind) }}</td>
+              <td class="text-end mm-amount">{{ item.total_cents|money(receipt_currency) }}</td>
+              <td class="small pe-3">{{ item.assignments|map(attribute='user')|map(attribute='username')|join(', ') or 'anteilig' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% else %}
+
+    {% if warnings %}
+    <div class="alert alert-warning small">
+      <ul class="mb-0 ps-3">{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('receipts.submit', group_id=group.id, receipt_id=receipt.id) }}" id="review-form">
+      {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+      <div class="card p-4 mb-3">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label for="title" class="form-label">Titel der Ausgabe</label>
+            <input type="text" class="form-control" id="title" name="title" maxlength="200" required
+                   value="{{ receipt.title or receipt.merchant or '' }}" placeholder="z. B. Restaurant Bella Italia">
+          </div>
+          <div class="col-6 col-md-3">
+            <label for="date" class="form-label">Datum</label>
+            <input type="date" class="form-control" id="date" name="date" required value="{{ (receipt.receipt_date or today).isoformat() }}">
+          </div>
+          <div class="col-6 col-md-3">
+            <label for="paid_by" class="form-label">Gezahlt von</label>
+            <select class="form-select" id="paid_by" name="paid_by">
+              {% for m in members %}
+              <option value="{{ m.id }}" {% if m.id == (receipt.payer_id or current_user.id) %}selected{% endif %}>{{ m.username }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-md-3">
+            <label for="currency" class="form-label">Belegwährung</label>
+            <select class="form-select" id="currency" name="currency" aria-describedby="currency-help">
+              {% for code, label in currency_choices %}
+              <option value="{{ code }}" data-exponent="{{ currency_exponents[code] }}" {% if code == receipt_currency %}selected{% endif %}>{{ code }}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text" id="currency-help">Gruppe rechnet in <strong>{{ group_currency }}</strong> ab</div>
+          </div>
+          <div class="col-6 col-md-4">
+            <label for="receipt_total" class="form-label">Gesamtbetrag laut Beleg</label>
+            <input type="text" inputmode="decimal" class="form-control text-end mm-amount" id="receipt_total" name="receipt_total"
+                   value="{{ receipt.stated_total_cents|amount_input(receipt_currency) }}" placeholder="0.00">
+          </div>
+          <div class="col-md-5" id="fx-section" {% if receipt_currency == group_currency %}hidden{% endif %}>
+            <label for="manual_rate" class="form-label">Wechselkurs <span class="text-muted fw-normal">(optional)</span></label>
+            <div class="input-group">
+              <span class="input-group-text small">1 <span class="fx-from ms-1">{{ receipt_currency }}</span>&nbsp;=</span>
+              <input type="text" inputmode="decimal" class="form-control" id="manual_rate" name="manual_rate" placeholder="automatisch" aria-describedby="fx-help">
+              <span class="input-group-text">{{ group_currency }}</span>
+            </div>
+            <div class="form-text" id="fx-help"><span id="fx-preview-text">Ohne Eingabe wird der Kurs zum Belegdatum ermittelt.</span></div>
+          </div>
+          <div class="col-12">
+            <span class="form-label d-block" id="category-label">Kategorie</span>
+            <div class="d-flex flex-wrap gap-2" role="radiogroup" aria-labelledby="category-label">
+              {% for c in expense_categories %}
+              <input type="radio" class="btn-check" name="category" id="category-{{ c.key }}" value="{{ c.key }}" autocomplete="off"
+                     {% if (receipt.category or 'other') == c.key %}checked{% endif %}>
+              <label class="btn btn-light btn-sm" for="category-{{ c.key }}"><i class="bi {{ c.icon }} me-1" aria-hidden="true" style="color: {{ c.color }};"></i>{{ c.label }}</label>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h3 class="mm-card-title"><i class="bi bi-list-check" aria-hidden="true"></i>Positionen und Zuordnung</h3>
+          <button type="button" class="btn btn-sm btn-light" id="add-row"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Position</button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0" id="item-table">
+            <thead><tr><th class="ps-3">Bezeichnung</th><th>Menge</th><th class="text-end">Betrag</th><th>Art</th><th>Wer?</th><th></th></tr></thead>
+            <tbody id="item-rows">
+              {% for item in receipt.items %}{{ item_row(loop.index0, item, members, kind_labels, receipt_currency) }}{% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if not receipt.items %}<div class="px-3 pb-3 small text-muted" id="empty-hint">Noch keine Positionen – füge sie mit „+ Position“ hinzu.</div>{% endif %}
+        <template id="row-template">{{ item_row('__INDEX__', none, members, kind_labels, receipt_currency) }}</template>
+      </div>
+
+      <div class="card p-4 mb-3">
+        <div class="d-flex justify-content-between"><span>Summe der Positionen</span><strong class="mm-amount" id="sum-items">–</strong></div>
+        <div class="d-flex justify-content-between text-muted small"><span>Gesamtbetrag laut Beleg</span><span class="mm-amount" id="sum-stated">–</span></div>
+        <div class="d-flex justify-content-between small d-none" id="sum-diff-row"><span>Abweichung</span><span id="sum-diff" class="balance-negative mm-amount"></span></div>
+        <hr>
+        <div class="fw-semibold small mb-1">Vorschau der Anteile <span class="text-muted fw-normal">(in Belegwährung)</span></div>
+        <ul class="list-unstyled small mb-0" id="share-preview"></ul>
+        <div class="balance-negative small" id="share-error" hidden></div>
+      </div>
+
+      <div class="form-check mb-2" id="accept-difference-box" hidden>
+        <input class="form-check-input" type="checkbox" id="accept_difference" name="accept_difference" value="1">
+        <label class="form-check-label" for="accept_difference">Abweichung zum Belegbetrag bewusst übernehmen</label>
+      </div>
+      {% if receipt.image_filename %}
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" id="delete_image" name="delete_image" value="1" checked>
+        <label class="form-check-label" for="delete_image">Originalbild nach der Übernahme löschen (empfohlen)</label>
+      </div>
+      {% endif %}
+
+      <div class="d-flex gap-2 flex-wrap">
+        <button type="submit" name="action" value="save" class="btn btn-light"><i class="bi bi-save me-1" aria-hidden="true"></i>Entwurf speichern</button>
+        <button type="submit" name="action" value="confirm" class="btn btn-primary flex-grow-1"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>Als Ausgabe übernehmen</button>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if pending %}
+<script>
+  (function () {
+    var rows = document.getElementById('item-rows');
+    var template = document.getElementById('row-template');
+    var currencySelect = document.getElementById('currency');
+    var groupCurrency = {{ group_currency|tojson }};
+    var rateUrl = {{ url_for('currency.exchange_rate', group_id=group.id)|tojson }};
+    var members = {{ members|map(attribute='username')|list|tojson }};
+    var memberIds = {{ members|map(attribute='id')|list|tojson }};
+    var nextIndex = {{ receipt.items|length }};
+    var requestId = 0;
+
+    function exponent() { return parseInt(currencySelect.selectedOptions[0].dataset.exponent, 10); }
+    function minor(value) {
+      var text = String(value || '').trim().replace(',', '.');
+      if (text === '' || isNaN(Number(text))) return null;
+      return Math.round(Number(text) * Math.pow(10, exponent()));
+    }
+    function fmt(m) { return (m / Math.pow(10, exponent())).toFixed(exponent()) + ' ' + currencySelect.value; }
+
+    function splitEven(amount, ids) {
+      var sorted = ids.slice().sort(function (a, b) { return a - b; });
+      var sign = amount < 0 ? -1 : 1, abs = Math.abs(amount);
+      var base = Math.floor(abs / sorted.length), rest = abs - base * sorted.length, out = {};
+      sorted.forEach(function (id, i) { out[id] = sign * (base + (i === 0 ? rest : 0)); });
+      return out;
+    }
+    function splitProportional(amount, weights) {
+      var ids = Object.keys(weights);
+      var sum = ids.reduce(function (s, id) { return s + weights[id]; }, 0);
+      var sign = amount < 0 ? -1 : 1, abs = Math.abs(amount), out = {}, rem = [];
+      ids.forEach(function (id) { out[id] = Math.floor(abs * weights[id] / sum); rem.push([(abs * weights[id]) % sum, Number(id)]); });
+      var missing = abs - ids.reduce(function (s, id) { return s + out[id]; }, 0);
+      rem.sort(function (a, b) { return b[0] - a[0] || a[1] - b[1]; });
+      for (var i = 0; i < missing; i++) out[rem[i][1]] += 1;
+      ids.forEach(function (id) { out[id] *= sign; });
+      return out;
+    }
+    function add(target, part) { Object.keys(part).forEach(function (id) { target[id] = (target[id] || 0) + part[id]; }); }
+
+    function update() {
+      var total = 0, error = '', items = 0, shares = {}, extrasOpen = [];
+      rows.querySelectorAll('.item-row').forEach(function (row) {
+        var desc = row.querySelector('[name$="-description"]').value.trim();
+        var totalInput = row.querySelector('.item-total');
+        var value = minor(totalInput.value);
+        var kind = row.querySelector('.item-kind').value;
+        row.querySelector('.extra-hint').hidden = kind === 'item';
+        if (!desc && totalInput.value.trim() === '') return;
+        totalInput.classList.toggle('is-invalid', value === null);
+        if (value === null) { error = 'Mindestens eine Position hat keinen gültigen Betrag.'; return; }
+        if (kind === 'discount' && value > 0) value = -value;
+        total += value;
+        var ids = Array.prototype.map.call(row.querySelectorAll('.item-user:checked'), function (c) { return Number(c.value); });
+        if (kind === 'item') {
+          items++;
+          if (!ids.length) { error = 'Position „' + (desc || '?') + '“ ist niemandem zugeordnet.'; return; }
+          add(shares, splitEven(value, ids));
+        } else if (ids.length) {
+          add(shares, splitEven(value, ids));
+        } else {
+          extrasOpen.push(value);
+        }
+      });
+      var itemShares = Object.assign({}, shares);
+      var open = extrasOpen.reduce(function (s, v) { return s + v; }, 0);
+      if (!error && open) {
+        var weights = {};
+        Object.keys(itemShares).forEach(function (id) { if (itemShares[id] > 0) weights[id] = itemShares[id]; });
+        if (Object.keys(weights).length) add(shares, splitProportional(open, weights));
+      }
+      if (!error && !items) error = 'Der Beleg muss mindestens einen Artikel enthalten.';
+
+      document.getElementById('sum-items').textContent = fmt(total);
+      var stated = minor(document.getElementById('receipt_total').value);
+      document.getElementById('sum-stated').textContent = stated === null ? '–' : fmt(stated);
+      var diff = stated === null ? 0 : total - stated;
+      document.getElementById('sum-diff-row').classList.toggle('d-none', diff === 0);
+      document.getElementById('sum-diff').textContent = (diff > 0 ? '+' : '') + fmt(diff);
+      document.getElementById('accept-difference-box').hidden = diff === 0;
+
+      var preview = document.getElementById('share-preview');
+      preview.innerHTML = '';
+      memberIds.forEach(function (id, i) {
+        if (!shares[id]) return;
+        var li = document.createElement('li');
+        li.className = 'd-flex justify-content-between';
+        var name = document.createElement('span'); name.textContent = members[i];
+        var value = document.createElement('span'); value.className = 'mm-amount'; value.textContent = fmt(shares[id]);
+        li.append(name, value);
+        preview.appendChild(li);
+      });
+      var err = document.getElementById('share-error');
+      err.hidden = !error; err.textContent = error;
+    }
+
+    function updateCurrency() {
+      var code = currencySelect.value;
+      var foreign = code !== groupCurrency;
+      document.getElementById('fx-section').hidden = !foreign;
+      document.querySelectorAll('.fx-from').forEach(function (el) { el.textContent = code; });
+      if (!foreign) return;
+      var text = document.getElementById('fx-preview-text');
+      var id = ++requestId;
+      var params = new URLSearchParams({ currency: code, date: document.getElementById('date').value });
+      text.textContent = 'Wechselkurs wird ermittelt …';
+      fetch(rateUrl + '?' + params.toString(), { headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+        .then(function (res) {
+          if (id !== requestId) return;
+          if (!res.ok) { text.textContent = 'Kein automatischer Kurs verfügbar (' + (res.data.error || 'Fehler') + '). Bitte Kurs eingeben.'; return; }
+          var d = res.data;
+          text.textContent = '1 ' + d.base + ' = ' + d.rate_display + ' ' + d.quote + ' · Kurs vom ' + d.rate_date.split('-').reverse().join('.') + ' · ' + d.source_label;
+        })
+        .catch(function () { if (id === requestId) text.textContent = 'Kursvorschau nicht verfügbar. Der Kurs wird beim Übernehmen ermittelt.'; });
+    }
+
+    document.getElementById('add-row').addEventListener('click', function () {
+      rows.insertAdjacentHTML('beforeend', template.innerHTML.replace(/__INDEX__/g, String(nextIndex++)));
+      var hint = document.getElementById('empty-hint');
+      if (hint) hint.remove();
+      rows.lastElementChild.querySelector('input').focus();
+      update();
+    });
+    rows.addEventListener('click', function (event) {
+      var remove = event.target.closest('.remove-row');
+      if (remove) { remove.closest('tr').remove(); update(); return; }
+      var toggle = event.target.closest('.toggle-all');
+      if (toggle) {
+        var boxes = toggle.closest('td').querySelectorAll('.item-user');
+        var allChecked = Array.prototype.every.call(boxes, function (b) { return b.checked; });
+        boxes.forEach(function (b) { b.checked = !allChecked; });
+        update();
+      }
+    });
+    var form = document.getElementById('review-form');
+    form.addEventListener('input', update);
+    form.addEventListener('change', update);
+    currencySelect.addEventListener('change', updateCurrency);
+    document.getElementById('date').addEventListener('change', updateCurrency);
+    update();
+    updateCurrency();
+  })();
+</script>
+{% endif %}
+{% endblock %}

@@ -1,56 +1,89 @@
 {% extends 'base.html' %}
+{% from '_macros.html' import avatar, balance_pill, empty_state %}
 {% block title %}Dashboard – MoneyMates{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-  <h2 class="fw-bold mb-0"><i class="bi bi-grid text-primary me-2"></i>Meine Gruppen</h2>
-  <div class="d-flex gap-2">
-    <a href="{{ url_for('groups.join') }}" class="btn btn-outline-primary">
-      <i class="bi bi-link-45deg me-1"></i>Beitreten
-    </a>
-    <a href="{{ url_for('groups.create') }}" class="btn btn-primary">
-      <i class="bi bi-plus-lg me-1"></i>Neue Gruppe
-    </a>
+{% set receiving = summaries.values()|selectattr('balance', 'gt', 0)|list|length %}
+{% set owing = summaries.values()|selectattr('balance', 'lt', 0)|list|length %}
+
+<div class="mm-page-header">
+  <div>
+    <div class="mm-eyebrow">Dashboard</div>
+    <h1>Hallo, {{ current_user.username }}</h1>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if has_endpoint('analytics.overview') %}
+    <a href="{{ url_for('analytics.overview') }}" class="btn btn-light"><i class="bi bi-pie-chart me-1" aria-hidden="true"></i>Finanzübersicht</a>
+    {% endif %}
+    <a href="{{ url_for('groups.join') }}" class="btn btn-light"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>Beitreten</a>
+    <a href="{{ url_for('groups.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Neue Gruppe</a>
   </div>
 </div>
 
 {% if groups %}
-  <div class="row g-3">
-    {% for group in groups %}
-    <div class="col-md-4">
-      <a href="{{ url_for('groups.detail', group_id=group.id) }}" class="text-decoration-none">
-        <div class="card h-100 shadow-sm border-0">
-          <div class="card-body">
-            <h5 class="card-title fw-bold text-dark">
-              <i class="bi bi-people-fill text-primary me-2"></i>{{ group.name }}
-            </h5>
-            <p class="card-text text-muted small mb-1">
-              <i class="bi bi-person me-1"></i>{{ group.members | length }} Mitglieder
-            </p>
-            <p class="card-text text-muted small">
-              <i class="bi bi-receipt me-1"></i>{{ group.expenses | selectattr('split_type', 'ne', 'settlement') | list | length }} Ausgaben
-            </p>
+<div class="row g-3 mb-4">
+  <div class="col-12 col-md-4">
+    <div class="card mm-hero-card h-100"><div class="mm-kpi">
+      <div class="mm-kpi-label"><i class="bi bi-people" aria-hidden="true"></i>Deine Gruppen</div>
+      <div class="mm-kpi-value">{{ groups|length }}</div>
+      <div class="mm-kpi-sub">{{ summaries.values()|sum(attribute='count') }} Ausgaben insgesamt erfasst</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-4">
+    <div class="card h-100"><div class="mm-kpi">
+      <div class="mm-kpi-label"><i class="bi bi-arrow-up-right text-success" aria-hidden="true"></i>Du bekommst Geld</div>
+      <div class="mm-kpi-value">{{ receiving }}</div>
+      <div class="mm-kpi-sub">Gruppe{{ 'n' if receiving != 1 }} mit Guthaben</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-4">
+    <div class="card h-100"><div class="mm-kpi">
+      <div class="mm-kpi-label"><i class="bi bi-arrow-down-right text-danger" aria-hidden="true"></i>Du schuldest Geld</div>
+      <div class="mm-kpi-value">{{ owing }}</div>
+      <div class="mm-kpi-sub">Gruppe{{ 'n' if owing != 1 }} mit offenen Beträgen</div>
+    </div></div>
+  </div>
+</div>
+
+<h2 class="h5 mb-3">Deine Gruppen</h2>
+<div class="row g-3">
+  {% for group in groups %}
+  {% set s = summaries[group.id] %}
+  {% set currency = group.currency if group.currency is defined else 'EUR' %}
+  <div class="col-sm-6 col-xl-4">
+    <a href="{{ url_for('groups.detail', group_id=group.id) }}" class="card mm-card-link h-100 text-decoration-none">
+      <div class="card-body p-4 d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+          <div class="min-w-0">
+            <h3 class="h5 mb-1 text-truncate">{{ group.name }}</h3>
+            <div class="small text-muted">{{ group.members|length }} Mitglied{{ 'er' if group.members|length != 1 }} · {{ s.count }} Ausgabe{{ 'n' if s.count != 1 }}</div>
           </div>
-          <div class="card-footer bg-transparent border-0">
-            <span class="text-primary small fw-semibold">Details ansehen →</span>
+          <span class="mm-avatar-stack">
+            {% for m in group.members[:4] %}{{ avatar(m.user.username, 'sm') }}{% endfor %}
+          </span>
+        </div>
+        <div class="d-flex justify-content-between align-items-end mt-auto pt-2">
+          <div>
+            <div class="small text-muted">Ausgaben gesamt</div>
+            <div class="fw-bold mm-amount text-body">{{ s.total|money(currency) }}</div>
+          </div>
+          <div class="text-end">
+            <div class="small text-muted mb-1">Dein Saldo</div>
+            {{ balance_pill(s.balance, currency) }}
           </div>
         </div>
-      </a>
-    </div>
-    {% endfor %}
+      </div>
+    </a>
   </div>
+  {% endfor %}
+</div>
 {% else %}
-  <div class="text-center py-5 text-muted">
-    <i class="bi bi-people display-3"></i>
-    <p class="mt-3 fs-5">Du bist noch in keiner Gruppe.</p>
-    <div class="d-flex justify-content-center gap-3 mt-3">
-      <a href="{{ url_for('groups.create') }}" class="btn btn-primary">
-        <i class="bi bi-plus-lg me-1"></i>Gruppe erstellen
-      </a>
-      <a href="{{ url_for('groups.join') }}" class="btn btn-outline-primary">
-        <i class="bi bi-link-45deg me-1"></i>Per Code beitreten
-      </a>
-    </div>
+<div class="card">
+  {{ empty_state('bi-people', 'Du bist noch in keiner Gruppe', 'Erstelle eine Gruppe für deine WG oder Reise – oder tritt mit einem Einladungscode bei.') }}
+  <div class="d-flex justify-content-center gap-2 pb-4 flex-wrap">
+    <a href="{{ url_for('groups.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Gruppe erstellen</a>
+    <a href="{{ url_for('groups.join') }}" class="btn btn-light"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>Per Code beitreten</a>
   </div>
+</div>
 {% endif %}
 {% endblock %}

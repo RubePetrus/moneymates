@@ -2,44 +2,59 @@
 {% block title %}Registrieren – MoneyMates{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-md-5">
-    <div class="card shadow-sm border-0 mt-3">
-      <div class="card-body p-4">
-        <h2 class="card-title mb-4 text-center fw-bold">
-          <i class="bi bi-person-plus text-primary me-2"></i>Registrieren
-        </h2>
-        <form method="post">
-          <div class="mb-3">
-            <label for="username" class="form-label">Benutzername</label>
-            <input type="text" class="form-control" id="username" name="username"
-                   value="{{ request.form.username or '' }}" required autofocus>
-          </div>
-          <div class="mb-3">
-            <label for="email" class="form-label">E-Mail-Adresse</label>
-            <input type="email" class="form-control" id="email" name="email"
-                   value="{{ request.form.email or '' }}" required>
-          </div>
-          <div class="mb-3">
-            <label for="password" class="form-label">Passwort</label>
-            <input type="password" class="form-control" id="password" name="password"
-                   minlength="6" required>
-            <div class="form-text">Mindestens 6 Zeichen.</div>
-          </div>
-          <div class="mb-4">
-            <label for="password2" class="form-label">Passwort bestätigen</label>
-            <input type="password" class="form-control" id="password2" name="password2" required>
-          </div>
-          <button type="submit" class="btn btn-primary w-100">
-            <i class="bi bi-person-check me-1"></i>Registrieren
-          </button>
-        </form>
-        <hr>
-        <p class="text-center mb-0">
-          Bereits registriert? <a href="{{ url_for('auth.login') }}">Jetzt anmelden</a>
-        </p>
+<div class="mm-auth">
+  <aside class="mm-auth-aside" aria-hidden="true">
+    <span class="mm-pill" style="background: rgba(255,255,255,.16); color: #fff; width: fit-content;"><i class="bi bi-wallet2"></i>MoneyMates</span>
+    <h2 class="mt-4">In zwei Minuten startklar.</h2>
+    <p class="mt-2 mb-4">Konto anlegen, Gruppe erstellen, Code teilen – und Ausgaben nie wieder per Hand abrechnen.</p>
+    <ul class="list-unstyled d-grid gap-2 mb-0">
+      <li><i class="bi bi-1-circle me-2"></i>Konto erstellen</li>
+      <li><i class="bi bi-2-circle me-2"></i>Gruppe anlegen oder beitreten</li>
+      <li><i class="bi bi-3-circle me-2"></i>Ausgaben eintragen</li>
+    </ul>
+  </aside>
+
+  <div class="card mm-auth-card">
+    <h1 class="h3 mb-1">Konto erstellen</h1>
+    <p class="text-muted mb-4">Bereits registriert? <a href="{{ url_for('auth.login') }}">Anmelden</a></p>
+    <form method="post" novalidate>
+      {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+      <div class="mb-3">
+        <label for="username" class="form-label">Benutzername</label>
+        <div class="mm-input-icon">
+          <i class="bi bi-person" aria-hidden="true"></i>
+          <input type="text" class="form-control" id="username" name="username" autocomplete="username"
+                 value="{{ request.form.username or '' }}" required autofocus>
+        </div>
       </div>
-    </div>
+      <div class="mb-3">
+        <label for="email" class="form-label">E-Mail-Adresse</label>
+        <div class="mm-input-icon">
+          <i class="bi bi-envelope" aria-hidden="true"></i>
+          <input type="email" class="form-control" id="email" name="email" autocomplete="email"
+                 value="{{ request.form.email or '' }}" required>
+        </div>
+      </div>
+      <div class="mb-3">
+        <label for="password" class="form-label">Passwort</label>
+        <div class="input-group">
+          <span class="mm-input-icon flex-grow-1">
+            <i class="bi bi-lock" aria-hidden="true"></i>
+            <input type="password" class="form-control rounded-end-0" id="password" name="password" autocomplete="new-password" minlength="6" required aria-describedby="password-help">
+          </span>
+          <button type="button" class="btn btn-light" data-toggle-password="password" aria-pressed="false" aria-label="Passwort anzeigen"><i class="bi bi-eye" aria-hidden="true"></i></button>
+        </div>
+        <div class="form-text" id="password-help">Mindestens 6 Zeichen.</div>
+      </div>
+      <div class="mb-4">
+        <label for="password2" class="form-label">Passwort wiederholen</label>
+        <div class="mm-input-icon">
+          <i class="bi bi-lock" aria-hidden="true"></i>
+          <input type="password" class="form-control" id="password2" name="password2" autocomplete="new-password" required>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg w-100">Registrieren</button>
+    </form>
   </div>
 </div>
 {% endblock %}
