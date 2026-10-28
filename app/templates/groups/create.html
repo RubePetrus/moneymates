@@ -3,28 +3,32 @@
 
 {% block content %}
 <div class="row justify-content-center">
-  <div class="col-md-5">
-    <div class="card shadow-sm border-0 mt-3">
-      <div class="card-body p-4">
-        <h2 class="card-title mb-4 fw-bold">
-          <i class="bi bi-plus-circle text-primary me-2"></i>Neue Gruppe erstellen
-        </h2>
-        <form method="post">
-          <div class="mb-4">
-            <label for="name" class="form-label">Gruppenname</label>
-            <input type="text" class="form-control" id="name" name="name"
-                   placeholder="z. B. Urlaub Italien, WG 2024 …"
-                   value="{{ request.form.name or '' }}" required autofocus>
-          </div>
-          <button type="submit" class="btn btn-primary w-100">
-            <i class="bi bi-check-lg me-1"></i>Gruppe erstellen
-          </button>
-        </form>
-        <hr>
-        <p class="text-center mb-0">
-          <a href="{{ url_for('groups.dashboard') }}">← Zurück zum Dashboard</a>
-        </p>
-      </div>
+  <div class="col-md-7 col-lg-5">
+    <a href="{{ url_for('groups.dashboard') }}" class="mm-back"><i class="bi bi-arrow-left" aria-hidden="true"></i>Zum Dashboard</a>
+    <div class="card p-4">
+      <div class="mm-feature-icon"><i class="bi bi-people" aria-hidden="true"></i></div>
+      <h1 class="h3 mb-1">Neue Gruppe</h1>
+      <p class="text-muted mb-4">Nach dem Erstellen erhältst du einen Einladungscode für die anderen Mitglieder.</p>
+      <form method="post">
+        {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+        <div class="mb-3">
+          <label for="name" class="form-label">Gruppenname</label>
+          <input type="text" class="form-control form-control-lg" id="name" name="name" maxlength="100"
+                 placeholder="z. B. Urlaub Italien, WG 2026 …" value="{{ request.form.name or '' }}" required autofocus>
+        </div>
+        {% if currency_choices is defined %}
+        <div class="mb-3">
+          <label for="currency" class="form-label">Abrechnungswährung</label>
+          <select class="form-select" id="currency" name="currency" aria-describedby="currency-help">
+            {% for code, label in currency_choices %}
+            <option value="{{ code }}" {% if (request.form.currency or 'EUR') == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <div class="form-text" id="currency-help">Alle Salden und Ausgleichszahlungen werden in dieser Währung berechnet. Ausgaben können trotzdem in anderen Währungen erfasst werden.</div>
+        </div>
+        {% endif %}
+        <button type="submit" class="btn btn-primary btn-lg w-100 mt-2"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>Gruppe erstellen</button>
+      </form>
     </div>
   </div>
 </div>

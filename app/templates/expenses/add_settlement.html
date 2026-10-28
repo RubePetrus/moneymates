@@ -2,84 +2,71 @@
 {% block title %}Begleichung eintragen – {{ group.name }} – MoneyMates{% endblock %}
 
 {% block content %}
+{% set currency = group.currency if group.currency is defined else 'EUR' %}
+{% set exp = currency_exponents[currency] if currency_exponents is defined else 2 %}
+{% set step = '1' if exp == 0 else '0.' ~ '0' * (exp - 1) ~ '1' %}
+{# Werte aus dem abgeschickten Formular, sonst Vorbelegung aus „Als bezahlt eintragen“ #}
+{% set v_paid_by = request.form.paid_by or request.args.get('paid_by', '') %}
+{% set v_recipient = request.form.recipient or request.args.get('recipient', '') %}
+{% set v_amount = request.form.amount or request.args.get('amount', '') %}
 <div class="row justify-content-center">
-  <div class="col-md-6">
-    <div class="card shadow-sm border-0 mt-3">
-      <div class="card-body p-4">
-        <h2 class="card-title mb-1 fw-bold">
-          <i class="bi bi-arrow-left-right text-success me-2"></i>Begleichung eintragen
-        </h2>
-        <p class="text-muted mb-4">Gruppe: <strong>{{ group.name }}</strong></p>
-
-        {% with messages = get_flashed_messages(with_categories=true) %}
-          {% for category, message in messages %}
-          <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-            {{ message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-          </div>
-          {% endfor %}
-        {% endwith %}
-
-        <form method="post">
-          <div class="mb-3">
-            <label for="paid_by" class="form-label">Zahler <span class="text-danger">*</span></label>
-            <select class="form-select" id="paid_by" name="paid_by" required>
-              {% for member in members %}
-              <option value="{{ member.id }}"
-                {% if request.form.paid_by == member.id|string or (member.id == current_user.id and not request.form.paid_by) %}selected{% endif %}>
-                {{ member.username }}
-              </option>
-              {% endfor %}
-            </select>
-            <div class="form-text">Wer hat Geld zurückgezahlt?</div>
-          </div>
-
-          <div class="mb-3">
-            <label for="recipient" class="form-label">Empfänger <span class="text-danger">*</span></label>
-            <select class="form-select" id="recipient" name="recipient" required>
-              {% for member in members %}
-              <option value="{{ member.id }}"
-                {% if request.form.recipient == member.id|string %}selected{% endif %}>
-                {{ member.username }}
-              </option>
-              {% endfor %}
-            </select>
-            <div class="form-text">Wer hat das Geld bekommen?</div>
-          </div>
-
-          <div class="mb-3">
-            <label for="amount" class="form-label">Betrag (€) <span class="text-danger">*</span></label>
-            <div class="input-group">
-              <input type="number" step="0.01" min="0.01" class="form-control" id="amount" name="amount"
-                     placeholder="0.00" value="{{ request.form.amount or '' }}" required>
-              <span class="input-group-text">€</span>
-            </div>
-          </div>
-
-          <div class="mb-3">
-            <label for="date" class="form-label">Datum <span class="text-danger">*</span></label>
-            <input type="date" class="form-control" id="date" name="date"
-                   value="{{ request.form.date or today.isoformat() }}" required>
-          </div>
-
-          <div class="mb-4">
-            <label for="note" class="form-label">Notiz <span class="text-muted small">(optional)</span></label>
-            <input type="text" class="form-control" id="note" name="note"
-                   placeholder="z. B. Rückzahlung Hotel"
-                   value="{{ request.form.note or '' }}">
-          </div>
-
-          <button type="submit" class="btn btn-success w-100">
-            <i class="bi bi-check-lg me-1"></i>Begleichung speichern
-          </button>
-        </form>
-
-        <hr>
-        <p class="text-center mb-0">
-          <a href="{{ url_for('expenses.settlements', group_id=group.id) }}">← Zurück zur Abrechnung</a>
-        </p>
+  <div class="col-lg-7 col-xl-6">
+    <a href="{{ url_for('expenses.settlements', group_id=group.id) }}" class="mm-back"><i class="bi bi-arrow-left" aria-hidden="true"></i>Zur Abrechnung</a>
+    <div class="mm-page-header mb-3">
+      <div>
+        <div class="mm-eyebrow">{{ group.name }}</div>
+        <h1>Begleichung eintragen</h1>
       </div>
     </div>
+
+    <form method="post" class="card p-4">
+      {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+      <div class="row g-3 align-items-end">
+        <div class="col-sm">
+          <label for="paid_by" class="form-label">Wer hat gezahlt?</label>
+          <select class="form-select" id="paid_by" name="paid_by" required>
+            {% for member in members %}
+            <option value="{{ member.id }}" {% if v_paid_by == member.id|string or (member.id == current_user.id and not v_paid_by) %}selected{% endif %}>{{ member.username }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-sm-auto text-center pb-2 d-none d-sm-block" aria-hidden="true"><i class="bi bi-arrow-right fs-4 text-muted"></i></div>
+        <div class="col-sm">
+          <label for="recipient" class="form-label">An wen?</label>
+          <select class="form-select" id="recipient" name="recipient" required>
+            {% for member in members %}
+            <option value="{{ member.id }}" {% if v_recipient == member.id|string %}selected{% endif %}>{{ member.username }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="row g-3 mt-1">
+        <div class="col-sm-7">
+          <label for="amount" class="form-label">Betrag</label>
+          <div class="input-group">
+            <input type="number" step="{{ step }}" min="{{ step }}" inputmode="decimal" class="form-control mm-amount-input" id="amount" name="amount"
+                   placeholder="{{ '0' if exp == 0 else '0.' ~ '0' * exp }}" value="{{ v_amount }}" required>
+            <span class="input-group-text">{{ '€' if currency == 'EUR' else currency }}</span>
+          </div>
+          {% if currency_choices is defined %}<div class="form-text">Begleichungen werden in der Abrechnungswährung der Gruppe erfasst.</div>{% endif %}
+        </div>
+        <div class="col-sm-5">
+          <label for="date" class="form-label">Datum</label>
+          <input type="date" class="form-control" id="date" name="date" value="{{ request.form.date or today.isoformat() }}" required>
+        </div>
+      </div>
+
+      <div class="mt-3">
+        <label for="note" class="form-label">Notiz <span class="text-muted fw-normal">(optional)</span></label>
+        <input type="text" class="form-control" id="note" name="note" maxlength="200" placeholder="z. B. Rückzahlung Hotel" value="{{ request.form.note or '' }}">
+      </div>
+
+      <div class="d-flex gap-2 mt-4">
+        <a href="{{ url_for('expenses.settlements', group_id=group.id) }}" class="btn btn-light">Abbrechen</a>
+        <button type="submit" class="btn btn-primary flex-grow-1"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>Begleichung speichern</button>
+      </div>
+    </form>
   </div>
 </div>
 {% endblock %}

@@ -1,72 +1,112 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" data-bs-theme="light">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}MoneyMates{% endblock %}</title>
+  <meta name="color-scheme" content="light dark">
+  <script>
+    /* Theme vor dem ersten Rendern setzen (gespeicherte Wahl, sonst Systemeinstellung) */
+    (function () {
+      var theme = null;
+      try { theme = localStorage.getItem('mm-theme'); } catch (e) {}
+      if (theme !== 'light' && theme !== 'dark') {
+        theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-bs-theme', theme);
+    })();
+  </script>
+  <link rel="preload" href="{{ url_for('static', filename='fonts/inter-latin-wght-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%234f46e5'/%3E%3Ctext x='16' y='22' font-family='Arial' font-weight='700' font-size='16' text-anchor='middle' fill='white'%3EM%3C/text%3E%3C/svg%3E">
+  {% block head %}{% endblock %}
 </head>
 <body>
-  <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+  <a href="#main" class="visually-hidden-focusable mm-skip-link">Zum Inhalt springen</a>
+
+  <nav class="navbar navbar-expand-md mm-navbar sticky-top" aria-label="Hauptnavigation">
     <div class="container">
-      <a class="navbar-brand fw-bold" href="{{ url_for('groups.dashboard') if current_user.is_authenticated else url_for('auth.index') }}">
-        <i class="bi bi-cash-coin me-1"></i>MoneyMates
+      <a class="navbar-brand mm-brand" href="{{ url_for('groups.dashboard') if current_user.is_authenticated else url_for('auth.index') }}">
+        <span class="mm-brand-mark"><i class="bi bi-wallet2" aria-hidden="true"></i></span>MoneyMates
       </a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-        <span class="navbar-toggler-icon"></span>
-      </button>
+      <div class="d-flex align-items-center gap-2 order-md-last">
+        <button type="button" class="mm-icon-btn" data-theme-toggle aria-pressed="false" aria-label="Dunklen Modus aktivieren" title="Dunklen Modus aktivieren">
+          <i class="bi bi-moon-stars" aria-hidden="true"></i>
+        </button>
+        {% if current_user.is_authenticated %}
+        <div class="dropdown">
+          <button class="btn btn-light btn-sm d-flex align-items-center gap-2 rounded-pill ps-1 pe-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Konto-Menü für {{ current_user.username }}">
+            <span class="mm-avatar mm-avatar-sm mm-tone-{{ current_user.username|avatar_tone }}" aria-hidden="true">{{ current_user.username|initials }}</span>
+            <span class="d-none d-sm-inline">{{ current_user.username }}</span>
+            <i class="bi bi-chevron-down small" aria-hidden="true"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><span class="dropdown-item-text small text-muted">Angemeldet als<br><strong class="text-body">{{ current_user.username }}</strong></span></li>
+            <li><hr class="dropdown-divider"></li>
+            <li>
+              <form method="post" action="{{ url_for('auth.logout') }}">
+                {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+                <button type="submit" class="dropdown-item"><i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Abmelden</button>
+              </form>
+            </li>
+          </ul>
+        </div>
+        {% endif %}
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Navigation umschalten">
+          <i class="bi bi-list" aria-hidden="true"></i>
+        </button>
+      </div>
       <div class="collapse navbar-collapse" id="navbarNav">
-        <ul class="navbar-nav ms-auto align-items-lg-center">
+        <ul class="navbar-nav ms-md-4 me-auto gap-md-1">
           {% if current_user.is_authenticated %}
-            <li class="nav-item">
-              <a class="nav-link" href="{{ url_for('groups.dashboard') }}">
-                <i class="bi bi-grid me-1"></i>Dashboard
-              </a>
-            </li>
-            <li class="nav-item">
-              <span class="nav-link text-white-50">
-                <i class="bi bi-person-circle me-1"></i>{{ current_user.username }}
-              </span>
-            </li>
-            <li class="nav-item">
-              <a class="nav-link" href="{{ url_for('auth.logout') }}">
-                <i class="bi bi-box-arrow-right me-1"></i>Abmelden
-              </a>
-            </li>
+          <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'groups.dashboard' }}" {% if request.endpoint == 'groups.dashboard' %}aria-current="page"{% endif %} href="{{ url_for('groups.dashboard') }}"><i class="bi bi-grid-1x2 me-1" aria-hidden="true"></i>Dashboard</a>
+          </li>
+          {% if has_endpoint('analytics.overview') %}
+          <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'analytics.overview' }}" href="{{ url_for('analytics.overview') }}"><i class="bi bi-pie-chart me-1" aria-hidden="true"></i>Finanzübersicht</a>
+          </li>
+          {% endif %}
+          <li class="nav-item">
+            <a class="nav-link {{ 'active' if request.endpoint == 'groups.join' }}" href="{{ url_for('groups.join') }}"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>Beitreten</a>
+          </li>
           {% else %}
-            <li class="nav-item">
-              <a class="nav-link" href="{{ url_for('auth.login') }}">Anmelden</a>
-            </li>
-            <li class="nav-item">
-              <a class="nav-link" href="{{ url_for('auth.register') }}">Registrieren</a>
-            </li>
+          <li class="nav-item"><a class="nav-link {{ 'active' if request.endpoint == 'auth.login' }}" href="{{ url_for('auth.login') }}">Anmelden</a></li>
+          <li class="nav-item"><a class="nav-link {{ 'active' if request.endpoint == 'auth.register' }}" href="{{ url_for('auth.register') }}">Registrieren</a></li>
           {% endif %}
         </ul>
       </div>
     </div>
   </nav>
 
-  <main class="container my-4">
+  <main id="main" class="container mm-main" tabindex="-1">
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
+      <div class="mm-flash-stack" role="status" aria-live="polite">
         {% for category, message in messages %}
-          <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-            {{ message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-          </div>
+        {% set icon = {'success': 'bi-check-circle-fill', 'danger': 'bi-exclamation-octagon-fill', 'warning': 'bi-exclamation-triangle-fill'}.get(category, 'bi-info-circle-fill') %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show d-flex align-items-start gap-2" role="alert">
+          <i class="bi {{ icon }} mt-1" aria-hidden="true"></i><div>{{ message }}</div>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Hinweis schließen"></button>
+        </div>
         {% endfor %}
+      </div>
       {% endif %}
     {% endwith %}
 
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="text-center text-muted py-3 border-top mt-auto">
-    <small>MoneyMates &mdash; Gemeinsame Ausgaben einfach abrechnen</small>
+  <footer class="mm-footer">
+    <div class="container d-flex justify-content-between flex-wrap gap-2">
+      <span><strong class="text-body">MoneyMates</strong> · Gemeinsame Ausgaben einfach abrechnen</span>
+      <span>Beträge werden centgenau berechnet</span>
+    </div>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{{ url_for('static', filename='js/ui.js') }}"></script>
 </body>
 </html>

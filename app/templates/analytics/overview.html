@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import avatar, balance_pill, empty_state %}
+{% block title %}Finanzübersicht – MoneyMates{% endblock %}
+
+{% block content %}
+<div class="mm-page-header">
+  <div>
+    <div class="mm-eyebrow">Finanzübersicht</div>
+    <h1>Deine Gruppen im Überblick</h1>
+    <p class="text-muted small mb-0 mt-1"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Jede Gruppe in ihrer eigenen Abrechnungswährung – Beträge verschiedener Gruppen werden nicht addiert.</p>
+  </div>
+  <a href="{{ url_for('groups.dashboard') }}" class="btn btn-light"><i class="bi bi-grid-1x2 me-1" aria-hidden="true"></i>Dashboard</a>
+</div>
+
+{% if rows %}
+<div class="row g-3">
+  {% for row in rows %}
+  <div class="col-md-6 col-xl-4">
+    <div class="card h-100 p-4">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+        <div class="min-w-0">
+          <div class="mm-eyebrow">{{ row.currency }}</div>
+          <h2 class="h5 mb-0 text-truncate">{{ row.group.name }}</h2>
+          <div class="small text-muted">{{ row.count }} Ausgabe{{ 'n' if row.count != 1 }}</div>
+        </div>
+        {{ balance_pill(row.balance, row.currency) }}
+      </div>
+      <dl class="row small mb-3 g-1">
+        <dt class="col-7 fw-normal text-muted">Ausgaben gesamt</dt><dd class="col-5 text-end mm-amount fw-semibold mb-0">{{ row.total_display }}</dd>
+        <dt class="col-7 fw-normal text-muted">Von dir bezahlt</dt><dd class="col-5 text-end mm-amount mb-0">{{ row.paid_display }}</dd>
+        <dt class="col-7 fw-normal text-muted">Dein Anteil</dt><dd class="col-5 text-end mm-amount mb-0">{{ row.share_display }}</dd>
+        <dt class="col-7 fw-normal text-muted">Dein Saldo</dt><dd class="col-5 text-end mm-amount mb-0 {% if row.balance > 0 %}balance-positive{% elif row.balance < 0 %}balance-negative{% endif %}">{{ row.balance_display }}</dd>
+      </dl>
+      <div class="d-flex gap-2 mt-auto">
+        <a href="{{ url_for('analytics.group', group_id=row.group.id) }}" class="btn btn-primary btn-sm flex-grow-1"><i class="bi bi-pie-chart me-1" aria-hidden="true"></i>Analyse</a>
+        <a href="{{ url_for('groups.detail', group_id=row.group.id) }}" class="btn btn-light btn-sm">Gruppe</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">
+  {{ empty_state('bi-pie-chart', 'Noch keine Gruppen', 'Erstelle eine Gruppe oder tritt einer bei, um deine Finanzen zu sehen.', url_for('groups.create'), 'Gruppe erstellen') }}
+</div>
+{% endif %}
+{% endblock %}

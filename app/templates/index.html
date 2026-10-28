@@ -1,50 +1,80 @@
 {% extends 'base.html' %}
-{% block title %}MoneyMates – Gemeinsame Ausgaben abrechnen{% endblock %}
+{% block title %}MoneyMates – Gemeinsame Ausgaben fair abrechnen{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center mt-5">
-  <div class="col-md-8 text-center">
-    <i class="bi bi-cash-coin display-1 text-primary"></i>
-    <h1 class="mt-3 fw-bold">MoneyMates</h1>
-    <p class="lead text-muted">Gemeinsame Ausgaben einfach erfassen und automatisch abrechnen lassen – für Urlaub, WG, Freunde oder Projekte.</p>
-    <div class="d-flex justify-content-center gap-3 mt-4">
-      <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg">
-        <i class="bi bi-person-plus me-1"></i>Jetzt registrieren
-      </a>
-      <a href="{{ url_for('auth.login') }}" class="btn btn-outline-primary btn-lg">
-        <i class="bi bi-box-arrow-in-right me-1"></i>Anmelden
-      </a>
+<section class="mm-hero">
+  <div class="row align-items-center g-4 g-lg-5">
+    <div class="col-lg-6">
+      <span class="mm-pill mm-pill-primary mb-3"><i class="bi bi-stars" aria-hidden="true"></i>Für WGs, Reisen und Freundeskreise</span>
+      <h1>Gemeinsam ausgeben.<br><span class="mm-gradient-text">Fair abrechnen.</span></h1>
+      <p class="mm-lead mt-3">MoneyMates hält fest, wer was bezahlt hat, berechnet centgenau alle Salden und schlägt die wenigsten Zahlungen vor, um alles auszugleichen.</p>
+      <div class="d-flex gap-2 flex-wrap mt-4">
+        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Kostenlos registrieren</a>
+        <a href="{{ url_for('auth.login') }}" class="btn btn-light btn-lg">Anmelden</a>
+      </div>
+      <div class="d-flex gap-4 mt-4 small text-muted flex-wrap">
+        <span><i class="bi bi-shield-check me-1" aria-hidden="true"></i>Zugriff nur für Gruppenmitglieder</span>
+        <span><i class="bi bi-calculator me-1" aria-hidden="true"></i>Keine Rundungsfehler</span>
+      </div>
+    </div>
+    <div class="col-lg-6" aria-hidden="true">
+      {# Rein illustrative Vorschau der Oberfläche – keine echten Daten #}
+      <div class="card mm-preview">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <div class="mm-eyebrow">Beispielgruppe</div>
+            <div class="fw-bold fs-5">Wochenende am See</div>
+          </div>
+          <span class="mm-avatar-stack">
+            <span class="mm-avatar mm-avatar-sm mm-tone-0">AN</span><span class="mm-avatar mm-avatar-sm mm-tone-1">BE</span><span class="mm-avatar mm-avatar-sm mm-tone-3">CL</span>
+          </span>
+        </div>
+        <div class="card mm-hero-card mb-3"><div class="mm-kpi">
+          <div class="mm-kpi-label">Dein Saldo</div>
+          <div class="mm-kpi-value">+24.50 €</div>
+          <div class="mm-kpi-sub">Du bekommst Geld zurück</div>
+        </div></div>
+        <ul class="mm-list">
+          <li class="px-0"><span class="mm-expense-icon"><i class="bi bi-house-door"></i></span><div class="mm-list-main"><div class="mm-list-title">Ferienhaus</div><div class="mm-list-meta">Anna · gleichmäßig</div></div><div class="mm-list-amount">240.00 €</div></li>
+          <li class="px-0"><span class="mm-expense-icon"><i class="bi bi-basket"></i></span><div class="mm-list-main"><div class="mm-list-title">Einkauf</div><div class="mm-list-meta">Ben · individuell</div></div><div class="mm-list-amount">63.80 €</div></li>
+          <li class="px-0"><span class="mm-flow small"><span class="mm-pill mm-pill-negative">Clara</span><i class="bi bi-arrow-right mm-flow-arrow"></i><span class="mm-pill mm-pill-positive">Anna</span></span><div class="mm-list-main"></div><div class="mm-list-amount">24.50 €</div></li>
+        </ul>
+      </div>
     </div>
   </div>
-</div>
+</section>
 
-<div class="row mt-5 g-4">
-  <div class="col-md-4">
-    <div class="card h-100 border-0 shadow-sm text-center p-3">
-      <div class="card-body">
-        <i class="bi bi-people-fill fs-1 text-primary mb-3"></i>
-        <h5 class="card-title">Gruppen erstellen</h5>
-        <p class="card-text text-muted">Lege Gruppen für Urlaub, WG oder Projekte an und lade andere per Einladungscode ein.</p>
+<section class="py-4" aria-labelledby="features-title">
+  <h2 id="features-title" class="h4 mb-4">Alles, was eine faire Abrechnung braucht</h2>
+  <div class="row g-3">
+    {% for icon, title, text in [
+      ('bi-people', 'Gruppen & Einladungscodes', 'Gruppe anlegen, Code teilen – Mitglieder treten mit einem Klick bei.'),
+      ('bi-distribute-horizontal', 'Gleich oder individuell', 'Ausgaben gleichmäßig aufteilen oder Beträge pro Person festlegen.'),
+      ('bi-graph-up-arrow', 'Salden in Echtzeit', 'Jederzeit sehen, wer Geld bekommt und wer noch etwas schuldet.'),
+      ('bi-arrow-left-right', 'Wenige Ausgleichszahlungen', 'MoneyMates schlägt die einfachsten Zahlungen zum Ausgleich vor.'),
+    ] %}
+    <div class="col-sm-6 col-lg-3">
+      <div class="card mm-feature">
+        <div class="mm-feature-icon"><i class="bi {{ icon }}" aria-hidden="true"></i></div>
+        <h3>{{ title }}</h3>
+        <p>{{ text }}</p>
       </div>
     </div>
+    {% endfor %}
   </div>
-  <div class="col-md-4">
-    <div class="card h-100 border-0 shadow-sm text-center p-3">
-      <div class="card-body">
-        <i class="bi bi-receipt fs-1 text-primary mb-3"></i>
-        <h5 class="card-title">Ausgaben eintragen</h5>
-        <p class="card-text text-muted">Erfasse gemeinsame Ausgaben, wer gezahlt hat und wer beteiligt war.</p>
+</section>
+
+<section class="py-4" aria-labelledby="steps-title">
+  <div class="card p-4">
+    <h2 id="steps-title" class="h5 mb-4">So funktioniert's</h2>
+    <div class="row g-4">
+      {% for title, text in [('Gruppe erstellen', 'Gib deiner Gruppe einen Namen und teile den Einladungscode.'), ('Ausgaben eintragen', 'Wer bezahlt, trägt den Betrag ein und wählt die Beteiligten.'), ('Ausgleichen', 'Salden prüfen, Zahlungen vornehmen und als beglichen eintragen.')] %}
+      <div class="col-md-4 d-flex gap-3">
+        <span class="mm-step-number">{{ loop.index }}</span>
+        <div><div class="fw-semibold">{{ title }}</div><div class="text-muted small">{{ text }}</div></div>
       </div>
+      {% endfor %}
     </div>
   </div>
-  <div class="col-md-4">
-    <div class="card h-100 border-0 shadow-sm text-center p-3">
-      <div class="card-body">
-        <i class="bi bi-calculator fs-1 text-primary mb-3"></i>
-        <h5 class="card-title">Automatisch abrechnen</h5>
-        <p class="card-text text-muted">MoneyMates berechnet, wer wem wie viel schuldet – einfach und übersichtlich.</p>
-      </div>
-    </div>
-  </div>
-</div>
+</section>
 {% endblock %}

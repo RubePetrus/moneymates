@@ -1,120 +1,106 @@
 {% extends 'base.html' %}
-{% block title %}Ausgleichszahlungen – {{ group.name }} – MoneyMates{% endblock %}
+{% from '_macros.html' import avatar, empty_state, group_header %}
+{% block title %}Abrechnung – {{ group.name }} – MoneyMates{% endblock %}
 
 {% block content %}
-<div class="mb-4">
-  <h2 class="fw-bold mb-1">
-    <i class="bi bi-arrow-left-right text-primary me-2"></i>Abrechnung: {{ group.name }}
-  </h2>
-  <a href="{{ url_for('groups.detail', group_id=group.id) }}" class="text-muted small">← Zurück zur Gruppe</a>
-</div>
+{% set currency = group.currency if group.currency is defined else 'EUR' %}
+{% set member_ids = {} %}
+{% for m in group.members %}{% set _ = member_ids.update({m.user.username: m.user.id}) %}{% endfor %}
+
+{{ group_header(group, 'settlements') }}
 
 <div class="row g-4">
-  <!-- Netto-Salden -->
-  <div class="col-md-5">
-    <div class="card border-0 shadow-sm">
-      <div class="card-header bg-transparent fw-semibold border-0 pt-3">
-        <i class="bi bi-bar-chart text-primary me-1"></i>Netto-Salden
-      </div>
-      {% if balances %}
-      <ul class="list-group list-group-flush">
-        {% for username, saldo_cents in balances %}
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          <span><i class="bi bi-person-circle text-secondary me-2"></i>{{ username }}</span>
-          <span class="{% if saldo_cents > 0 %}balance-positive{% elif saldo_cents < 0 %}balance-negative{% else %}balance-zero{% endif %} fs-6">
-            {% if saldo_cents > 0 %}
-              <i class="bi bi-arrow-up-circle-fill me-1"></i>+{{ "%.2f"|format(saldo_cents / 100) }} €
-            {% elif saldo_cents < 0 %}
-              <i class="bi bi-arrow-down-circle-fill me-1"></i>{{ "%.2f"|format(saldo_cents / 100) }} €
-            {% else %}
-              <i class="bi bi-dash-circle me-1"></i>0,00 €
-            {% endif %}
-          </span>
-        </li>
-        {% endfor %}
-      </ul>
-      <div class="card-footer bg-transparent border-0 text-muted small">
-        <i class="bi bi-info-circle me-1"></i>
-        Positiver Saldo = bekommt Geld &nbsp;|&nbsp; Negativer Saldo = zahlt Geld
-      </div>
-      {% else %}
-      <div class="card-body text-center text-muted">Noch keine Ausgaben vorhanden.</div>
-      {% endif %}
-    </div>
-  </div>
-
-  <!-- Ausgleichszahlungen -->
-  <div class="col-md-7">
-    <div class="card border-0 shadow-sm">
-      <div class="card-header bg-transparent fw-semibold border-0 pt-3">
-        <i class="bi bi-send text-success me-1"></i>Ausgleichszahlungen
+  <!-- Vorgeschlagene Zahlungen -->
+  <div class="col-lg-7">
+    <div class="card mb-4">
+      <div class="card-header">
+        <h2 class="mm-card-title"><i class="bi bi-send" aria-hidden="true"></i>Vorgeschlagene Ausgleichszahlungen</h2>
+        <p class="text-muted small mb-0 mt-1 fw-normal">Mit diesen Zahlungen sind alle Salden ausgeglichen.</p>
       </div>
       {% if zahlungen %}
-      <ul class="list-group list-group-flush">
+      <ul class="mm-list">
         {% for schuldner, glaebiger, betrag_cents in zahlungen %}
-        <li class="list-group-item d-flex align-items-center gap-2">
-          <span class="badge bg-danger-subtle text-danger fw-normal">{{ schuldner }}</span>
-          <i class="bi bi-arrow-right text-muted"></i>
-          <span class="badge bg-success-subtle text-success fw-normal">{{ glaebiger }}</span>
-          <span class="ms-auto fw-bold text-dark">{{ "%.2f"|format(betrag_cents / 100) }} €</span>
+        <li class="flex-wrap">
+          <div class="mm-flow mm-list-main">
+            {{ avatar(schuldner) }}
+            <div><div class="fw-semibold">{{ schuldner }}</div><div class="mm-list-meta">zahlt an</div></div>
+            <i class="bi bi-arrow-right mm-flow-arrow fs-5 mx-1" aria-hidden="true"></i>
+            {{ avatar(glaebiger) }}
+            <div class="fw-semibold">{{ glaebiger }}</div>
+          </div>
+          <div class="d-flex align-items-center gap-3 ms-auto">
+            <span class="mm-list-amount fs-5">{{ betrag_cents|money(currency) }}</span>
+            <a class="btn btn-light btn-sm"
+               href="{{ url_for('expenses.add_settlement', group_id=group.id, paid_by=member_ids.get(schuldner), recipient=member_ids.get(glaebiger), amount=betrag_cents|amount_input(currency)) }}"
+               aria-label="Zahlung von {{ schuldner }} an {{ glaebiger }} als beglichen eintragen">
+              <i class="bi bi-check2 me-1" aria-hidden="true"></i>Als bezahlt eintragen
+            </a>
+          </div>
         </li>
         {% endfor %}
       </ul>
-      <div class="card-footer bg-transparent border-0 text-muted small">
-        <i class="bi bi-check-circle text-success me-1"></i>
-        Nach diesen Zahlungen sind alle Salden ausgeglichen.
-      </div>
       {% else %}
-      <div class="card-body text-center text-muted py-4">
-        <i class="bi bi-check-circle-fill text-success display-5"></i>
-        <p class="mt-2 mb-0">Alles ausgeglichen – keine Zahlungen nötig!</p>
-      </div>
+        {{ empty_state('bi-check2-all', 'Alles ausgeglichen', 'Es sind keine Zahlungen nötig.') }}
       {% endif %}
     </div>
-  </div>
-</div>
 
-<!-- Eingetragene Begleichungen -->
-<div class="row g-4 mt-0">
-  <div class="col-12">
-    <div class="card border-0 shadow-sm">
-      <div class="card-header bg-transparent fw-semibold border-0 pt-3 d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-check2-circle text-success me-1"></i>Eingetragene Begleichungen</span>
-        <a href="{{ url_for('expenses.add_settlement', group_id=group.id) }}" class="btn btn-sm btn-success">
-          <i class="bi bi-plus-lg me-1"></i>Begleichung eintragen
-        </a>
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h2 class="mm-card-title"><i class="bi bi-check2-circle" aria-hidden="true"></i>Eingetragene Begleichungen</h2>
+        <a href="{{ url_for('expenses.add_settlement', group_id=group.id) }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Begleichung</a>
       </div>
       {% if recorded_settlements %}
-      <ul class="list-group list-group-flush">
+      <ul class="mm-list">
         {% for s in recorded_settlements %}
         {% set recipient = s.participants[0].user if s.participants else none %}
-        <li class="list-group-item d-flex align-items-center gap-2 flex-wrap">
-          <span class="text-muted small">{{ s.date.strftime('%d.%m.%Y') }}</span>
-          <span class="badge bg-danger-subtle text-danger fw-normal">{{ s.payer.username }}</span>
-          <i class="bi bi-arrow-right text-muted"></i>
-          <span class="badge bg-success-subtle text-success fw-normal">{{ recipient.username if recipient else '–' }}</span>
-          <span class="ms-auto fw-bold text-dark">{{ "%.2f"|format(s.amount_cents / 100) }} €</span>
-          {% if s.title != 'Begleichung' %}
-          <span class="text-muted small w-100 ps-1">{{ s.title }}</span>
-          {% endif %}
+        <li>
+          <div class="mm-list-main">
+            <div class="mm-flow">
+              {{ avatar(s.payer.username, 'sm') }}<span class="fw-semibold">{{ s.payer.username }}</span>
+              <i class="bi bi-arrow-right mm-flow-arrow" aria-hidden="true"></i><span class="visually-hidden">zahlte an</span>
+              {% if recipient %}{{ avatar(recipient.username, 'sm') }}<span class="fw-semibold">{{ recipient.username }}</span>{% else %}–{% endif %}
+            </div>
+            <div class="mm-list-meta mt-1">{{ s.date.strftime('%d.%m.%Y') }}{% if s.title != 'Begleichung' %} · {{ s.title }}{% endif %}</div>
+          </div>
+          <div class="mm-list-amount">{{ s.amount_cents|money(currency) }}</div>
         </li>
         {% endfor %}
       </ul>
       {% else %}
-      <div class="card-body text-center text-muted py-3">
-        <i class="bi bi-inbox me-1"></i>Noch keine Begleichungen eingetragen.
-      </div>
+        {{ empty_state('bi-inbox', 'Noch keine Begleichungen', 'Trage Rückzahlungen ein, sobald Geld geflossen ist.') }}
       {% endif %}
     </div>
   </div>
-</div>
 
-<div class="mt-4 text-center">
-  <a href="{{ url_for('expenses.add', group_id=group.id) }}" class="btn btn-outline-primary me-2">
-    <i class="bi bi-plus-lg me-1"></i>Neue Ausgabe
-  </a>
-  <a href="{{ url_for('groups.dashboard') }}" class="btn btn-outline-secondary">
-    <i class="bi bi-grid me-1"></i>Dashboard
-  </a>
+  <!-- Netto-Salden -->
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header"><h2 class="mm-card-title"><i class="bi bi-bar-chart" aria-hidden="true"></i>Netto-Salden</h2></div>
+      {% if balances and group.expenses %}
+      {% set max_abs = balances | map(attribute=1) | map('abs') | max %}
+      <ul class="mm-list">
+        {% for username, saldo_cents in balances %}
+        <li class="d-block">
+          <div class="d-flex align-items-center gap-2">
+            {{ avatar(username, 'sm') }}
+            <span class="flex-grow-1 fw-semibold">{{ username }}</span>
+            <span class="{% if saldo_cents > 0 %}balance-positive{% elif saldo_cents < 0 %}balance-negative{% else %}balance-zero{% endif %} mm-amount">
+              {% if saldo_cents > 0 %}<i class="bi bi-arrow-up-right me-1" aria-hidden="true"></i>{% elif saldo_cents < 0 %}<i class="bi bi-arrow-down-right me-1" aria-hidden="true"></i>{% endif %}{{ saldo_cents|money(currency, signed=True) }}
+            </span>
+          </div>
+          <div class="mm-bar mt-2" aria-hidden="true">
+            <span class="{{ 'mm-bar-positive' if saldo_cents > 0 else 'mm-bar-negative' }}" style="width: {{ ((saldo_cents|abs) * 100 / max_abs)|round(0) if max_abs else 0 }}%;"></span>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      <div class="px-3 pb-3 small text-muted">
+        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Positiver Saldo = bekommt Geld · Negativer Saldo = zahlt Geld
+      </div>
+      {% else %}
+        {{ empty_state('bi-bar-chart', 'Noch keine Ausgaben vorhanden') }}
+      {% endif %}
+    </div>
+  </div>
 </div>
 {% endblock %}

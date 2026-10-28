@@ -4,6 +4,12 @@ __pycache__/
 *.pyc
 *.pyo
 
+# Lokale Konfiguration mit Zugangsdaten – niemals committen
+.env
+
+# Test-Artefakte
+.pytest_cache/
+
 
 # Claude Code local/project files
 .claude/

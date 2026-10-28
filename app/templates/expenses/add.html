@@ -1,136 +1,249 @@
 {% extends 'base.html' %}
+{% from '_macros.html' import avatar %}
 {% block title %}Ausgabe eintragen – {{ group.name }} – MoneyMates{% endblock %}
 
 {% block content %}
+{% set group_currency = group.currency if group.currency is defined else 'EUR' %}
+{% set multi_currency = currency_choices is defined %}
+{% set selected_currency = request.form.currency or group_currency %}
 <div class="row justify-content-center">
-  <div class="col-md-6">
-    <div class="card shadow-sm border-0 mt-3">
-      <div class="card-body p-4">
-        <h2 class="card-title mb-1 fw-bold">
-          <i class="bi bi-plus-circle text-primary me-2"></i>Ausgabe eintragen
-        </h2>
-        <p class="text-muted mb-4">Gruppe: <strong>{{ group.name }}</strong></p>
-
-        <form method="post">
-          <div class="mb-3">
-            <label for="title" class="form-label">Titel / Beschreibung</label>
-            <input type="text" class="form-control" id="title" name="title"
-                   placeholder="z. B. Abendessen, Supermarkt …"
-                   value="{{ request.form.title or '' }}" required autofocus>
-          </div>
-
-          <div class="mb-3">
-            <label for="amount" class="form-label">Betrag (€)</label>
-            <div class="input-group">
-              <input type="number" step="0.01" min="0.01" class="form-control" id="amount" name="amount"
-                     placeholder="0.00" value="{{ request.form.amount or '' }}" required>
-              <span class="input-group-text">€</span>
-            </div>
-          </div>
-
-          <div class="mb-3">
-            <label for="date" class="form-label">Datum</label>
-            <input type="date" class="form-control" id="date" name="date"
-                   value="{{ request.form.date or today.isoformat() }}" required>
-          </div>
-
-          <div class="mb-3">
-            <label for="paid_by" class="form-label">Gezahlt von</label>
-            <select class="form-select" id="paid_by" name="paid_by" required>
-              {% for member in members %}
-              <option value="{{ member.id }}"
-                {% if request.form.paid_by == member.id|string or (member.id == current_user.id and not request.form.paid_by) %}selected{% endif %}>
-                {{ member.username }}
-              </option>
-              {% endfor %}
-            </select>
-          </div>
-
-          <!-- Aufteilungsart -->
-          <div class="mb-3">
-            <label class="form-label">Aufteilung</label>
-            <div class="d-flex gap-4">
-              <div class="form-check">
-                <input class="form-check-input" type="radio" name="split_type" id="split_equal"
-                       value="equal" {% if request.form.get('split_type', 'equal') == 'equal' %}checked{% endif %}>
-                <label class="form-check-label" for="split_equal">
-                  <i class="bi bi-distribute-horizontal me-1"></i>Gleichmäßig
-                </label>
-              </div>
-              <div class="form-check">
-                <input class="form-check-input" type="radio" name="split_type" id="split_custom"
-                       value="custom" {% if request.form.get('split_type') == 'custom' %}checked{% endif %}>
-                <label class="form-check-label" for="split_custom">
-                  <i class="bi bi-sliders me-1"></i>Individuell nach Betrag
-                </label>
-              </div>
-            </div>
-          </div>
-
-          <!-- Beteiligte Personen -->
-          <div class="mb-4">
-            <label class="form-label">Beteiligte Personen</label>
-            <div class="border rounded p-3">
-              {% for member in members %}
-              <div class="d-flex align-items-center gap-3 mb-2">
-                <div class="form-check mb-0" style="min-width: 150px;">
-                  <input class="form-check-input participant-check" type="checkbox"
-                         name="participants" value="{{ member.id }}"
-                         id="part_{{ member.id }}"
-                         data-uid="{{ member.id }}"
-                         {% if not request.form.participants or member.id|string in request.form.getlist('participants') %}checked{% endif %}>
-                  <label class="form-check-label" for="part_{{ member.id }}">
-                    {{ member.username }}
-                  </label>
-                </div>
-                <div class="input-group input-group-sm custom-share-field" id="share_field_{{ member.id }}" style="max-width: 140px; display: none;">
-                  <input type="number" step="0.01" min="0.01"
-                         class="form-control" name="share_{{ member.id }}"
-                         id="share_{{ member.id }}"
-                         placeholder="0.00"
-                         value="{{ request.form.get('share_' ~ member.id, '') }}">
-                  <span class="input-group-text">€</span>
-                </div>
-              </div>
-              {% endfor %}
-            </div>
-            <div class="form-text" id="split-hint">Wähle alle Personen, die sich diese Ausgabe teilen.</div>
-          </div>
-
-          <button type="submit" class="btn btn-primary w-100">
-            <i class="bi bi-check-lg me-1"></i>Ausgabe speichern
-          </button>
-        </form>
-
-        <hr>
-        <p class="text-center mb-0">
-          <a href="{{ url_for('groups.detail', group_id=group.id) }}">← Zurück zur Gruppe</a>
-        </p>
+  <div class="col-lg-8 col-xl-7">
+    <a href="{{ url_for('groups.detail', group_id=group.id) }}" class="mm-back"><i class="bi bi-arrow-left" aria-hidden="true"></i>{{ group.name }}</a>
+    <div class="mm-page-header mb-3">
+      <div>
+        <div class="mm-eyebrow">Neue Ausgabe</div>
+        <h1>Ausgabe eintragen</h1>
       </div>
     </div>
+
+    <form method="post" class="card p-4" id="expense-form">
+      {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+
+      <div class="mm-form-section">
+        <div class="mm-section-title">Was wurde bezahlt?</div>
+        <div class="mb-3">
+          <label for="title" class="form-label">Titel / Beschreibung</label>
+          <input type="text" class="form-control form-control-lg" id="title" name="title" maxlength="200"
+                 placeholder="z. B. Abendessen, Supermarkt …" value="{{ request.form.title or '' }}" required autofocus>
+        </div>
+        <div class="row g-3">
+          <div class="col-sm-7">
+            <label for="amount" class="form-label">Betrag</label>
+            <div class="input-group">
+              <input type="number" step="0.01" min="0.01" inputmode="decimal" class="form-control mm-amount-input" id="amount" name="amount"
+                     placeholder="0.00" value="{{ request.form.amount or '' }}" required>
+              {% if multi_currency %}
+              <select class="form-select flex-grow-0 w-auto fw-semibold" id="currency" name="currency" aria-label="Währung">
+                {% for code, label in currency_choices %}
+                <option value="{{ code }}" data-exponent="{{ currency_exponents[code] }}" {% if selected_currency == code %}selected{% endif %}>{{ code }}</option>
+                {% endfor %}
+              </select>
+              {% else %}
+              <span class="input-group-text">€</span>
+              {% endif %}
+            </div>
+            {% if multi_currency %}
+            <div class="form-text">Abrechnungswährung der Gruppe: <strong>{{ group_currency }}</strong>. Andere Währungen werden mit dem Kurs zum Ausgabedatum umgerechnet.</div>
+            {% endif %}
+          </div>
+          <div class="col-sm-5">
+            <label for="date" class="form-label">Datum</label>
+            <input type="date" class="form-control" id="date" name="date" value="{{ request.form.date or today.isoformat() }}" required>
+          </div>
+        </div>
+
+        {% if multi_currency %}
+        <!-- Umrechnung (nur bei Fremdwährung sichtbar) -->
+        <div class="mt-3" id="fx-section" style="display: none;">
+          <div class="alert alert-light border small mb-2 d-flex gap-2" id="fx-preview" role="status" aria-live="polite">
+            <i class="bi bi-currency-exchange" aria-hidden="true"></i><span id="fx-preview-text">Wechselkurs wird ermittelt …</span>
+          </div>
+          <label for="manual_rate" class="form-label small mb-1">Manueller Kurs <span class="text-muted fw-normal">(optional – überschreibt den automatischen Kurs)</span></label>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text">1 <span class="fx-from ms-1">{{ selected_currency }}</span>&nbsp;=</span>
+            <input type="text" inputmode="decimal" class="form-control" id="manual_rate" name="manual_rate"
+                   placeholder="{% if rate_failed is defined and rate_failed %}Kurs eingeben{% else %}automatisch{% endif %}"
+                   value="{{ request.form.manual_rate or '' }}">
+            <span class="input-group-text">{{ group_currency }}</span>
+          </div>
+        </div>
+        {% endif %}
+
+        {% if expense_categories is defined %}
+        <div class="mt-3">
+          <span class="form-label d-block" id="category-label">Kategorie</span>
+          <div class="d-flex flex-wrap gap-2" role="radiogroup" aria-labelledby="category-label">
+            {% for c in expense_categories %}
+            <input type="radio" class="btn-check" name="category" id="category-{{ c.key }}" value="{{ c.key }}" autocomplete="off"
+                   {% if (request.form.category or 'other') == c.key %}checked{% endif %}>
+            <label class="btn btn-light btn-sm" for="category-{{ c.key }}"><i class="bi {{ c.icon }} me-1" aria-hidden="true" style="color: {{ c.color }};"></i>{{ c.label }}</label>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="mm-form-section">
+        <div class="mm-section-title">Wer hat bezahlt?</div>
+        <label for="paid_by" class="visually-hidden">Gezahlt von</label>
+        <select class="form-select" id="paid_by" name="paid_by" required>
+          {% for member in members %}
+          <option value="{{ member.id }}" {% if request.form.paid_by == member.id|string or (member.id == current_user.id and not request.form.paid_by) %}selected{% endif %}>{{ member.username }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="mm-form-section">
+        <div class="mm-section-title" id="split-label">Aufteilung</div>
+        <div class="mm-segmented mb-3" role="radiogroup" aria-labelledby="split-label">
+          <input class="btn-check" type="radio" name="split_type" id="split_equal" value="equal" {% if request.form.get('split_type', 'equal') == 'equal' %}checked{% endif %}>
+          <label for="split_equal"><i class="bi bi-distribute-horizontal me-1" aria-hidden="true"></i>Gleichmäßig</label>
+          <input class="btn-check" type="radio" name="split_type" id="split_custom" value="custom" {% if request.form.get('split_type') == 'custom' %}checked{% endif %}>
+          <label for="split_custom"><i class="bi bi-sliders me-1" aria-hidden="true"></i>Individuell</label>
+        </div>
+
+        <fieldset>
+          <legend class="form-label">Beteiligte Personen</legend>
+          {% for member in members %}
+          <div class="mm-participant">
+            <div class="form-check">
+              <input class="form-check-input participant-check" type="checkbox" name="participants" value="{{ member.id }}"
+                     id="part_{{ member.id }}" data-uid="{{ member.id }}"
+                     {% if not request.form.participants or member.id|string in request.form.getlist('participants') %}checked{% endif %}>
+              <label class="form-check-label" for="part_{{ member.id }}">{{ avatar(member.username, 'sm') }}{{ member.username }}</label>
+            </div>
+            <span class="text-muted small mm-amount equal-share" data-uid="{{ member.id }}"></span>
+            <div class="input-group input-group-sm custom-share-field" id="share_field_{{ member.id }}" style="max-width: 160px; display: none;">
+              <input type="number" step="0.01" min="0.01" inputmode="decimal" class="form-control text-end" name="share_{{ member.id }}" id="share_{{ member.id }}"
+                     placeholder="0.00" aria-label="Betrag für {{ member.username }}" value="{{ request.form.get('share_' ~ member.id, '') }}">
+              <span class="input-group-text share-currency">{{ selected_currency if multi_currency else '€' }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </fieldset>
+        <div class="form-text mt-2" id="split-hint" aria-live="polite">Wähle alle Personen, die sich diese Ausgabe teilen.</div>
+      </div>
+
+      <div class="d-flex gap-2 mt-4">
+        <a href="{{ url_for('groups.detail', group_id=group.id) }}" class="btn btn-light">Abbrechen</a>
+        <button type="submit" class="btn btn-primary flex-grow-1"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>Ausgabe speichern</button>
+      </div>
+    </form>
   </div>
 </div>
 
 <script>
-  function updateSplitMode() {
-    const isCustom = document.getElementById('split_custom').checked;
-    document.querySelectorAll('.custom-share-field').forEach(function(field) {
-      const uid = field.id.replace('share_field_', '');
-      const checkbox = document.getElementById('part_' + uid);
-      field.style.display = (isCustom && checkbox && checkbox.checked) ? 'flex' : 'none';
-    });
-    document.getElementById('split-hint').textContent = isCustom
-      ? 'Gib für jede beteiligte Person den individuellen Betrag ein. Die Summe muss dem Gesamtbetrag entsprechen.'
-      : 'Wähle alle Personen, die sich diese Ausgabe teilen.';
-  }
+  (function () {
+    var amountInput = document.getElementById('amount');
+    var hint = document.getElementById('split-hint');
 
-  document.getElementById('split_equal').addEventListener('change', updateSplitMode);
-  document.getElementById('split_custom').addEventListener('change', updateSplitMode);
+    function decimals() {
+      var select = document.getElementById('currency');
+      return select ? parseInt(select.selectedOptions[0].dataset.exponent, 10) : 2;
+    }
+    function toMinor(value) {
+      var n = Number(String(value || '').replace(',', '.'));
+      return isFinite(n) && String(value || '').trim() !== '' ? Math.round(n * Math.pow(10, decimals())) : null;
+    }
+    function fmt(minor) { return (minor / Math.pow(10, decimals())).toFixed(decimals()); }
 
-  document.querySelectorAll('.participant-check').forEach(function(checkbox) {
-    checkbox.addEventListener('change', updateSplitMode);
-  });
+    function updateSplitMode() {
+      var isCustom = document.getElementById('split_custom').checked;
+      var checked = Array.prototype.slice.call(document.querySelectorAll('.participant-check:checked'));
+      document.querySelectorAll('.custom-share-field').forEach(function (field) {
+        var uid = field.id.replace('share_field_', '');
+        var checkbox = document.getElementById('part_' + uid);
+        field.style.display = (isCustom && checkbox && checkbox.checked) ? 'flex' : 'none';
+      });
 
-  updateSplitMode();
+      // Live-Vorschau: gleichmäßiger Anteil bzw. noch zu verteilender Betrag
+      var total = toMinor(amountInput.value);
+      document.querySelectorAll('.equal-share').forEach(function (el) { el.textContent = ''; });
+      if (!isCustom) {
+        if (total && checked.length) {
+          var ids = checked.map(function (c) { return Number(c.value); }).sort(function (a, b) { return a - b; });
+          var base = Math.floor(total / ids.length), rest = total - base * ids.length;
+          ids.forEach(function (id, i) {
+            var el = document.querySelector('.equal-share[data-uid="' + id + '"]');
+            if (el) el.textContent = fmt(base + (i === 0 ? rest : 0));
+          });
+        }
+        hint.textContent = 'Wähle alle Personen, die sich diese Ausgabe teilen.';
+      } else {
+        var sum = 0;
+        checked.forEach(function (c) { sum += toMinor(document.getElementById('share_' + c.value).value) || 0; });
+        var text = 'Gib für jede beteiligte Person den individuellen Betrag ein. Die Summe muss dem Gesamtbetrag entsprechen.';
+        if (total !== null) {
+          var diff = total - sum;
+          text += diff === 0 ? ' ✓ Summe stimmt.' : ' Noch zu verteilen: ' + fmt(diff) + '.';
+        }
+        hint.textContent = text;
+      }
+    }
+
+    document.getElementById('expense-form').addEventListener('input', updateSplitMode);
+    document.getElementById('expense-form').addEventListener('change', updateSplitMode);
+    updateSplitMode();
+  })();
 </script>
+
+{% if multi_currency %}
+<script>
+  /* Mehrwährung: Eingabeschritte, Währungsanzeige und Kursvorschau */
+  (function () {
+    var groupCurrency = {{ group_currency|tojson }};
+    var rateUrl = {{ url_for('currency.exchange_rate', group_id=group.id)|tojson }};
+    var currencySelect = document.getElementById('currency');
+    var amountInput = document.getElementById('amount');
+    var dateInput = document.getElementById('date');
+    var fxSection = document.getElementById('fx-section');
+    var fxText = document.getElementById('fx-preview-text');
+    var requestId = 0;
+
+    function exponent() { return parseInt(currencySelect.selectedOptions[0].dataset.exponent, 10); }
+    function toMinor(value, exp) {
+      var n = Number(String(value).replace(',', '.'));
+      return isFinite(n) && n >= 0 ? Math.round(n * Math.pow(10, exp)) : null;
+    }
+    function updateSteps() {
+      var exp = exponent();
+      var step = exp === 0 ? '1' : (1 / Math.pow(10, exp)).toFixed(exp);
+      document.querySelectorAll('#amount, .custom-share-field input').forEach(function (input) {
+        input.step = step; input.min = step; input.placeholder = exp === 0 ? '0' : (0).toFixed(exp);
+      });
+      document.querySelectorAll('.share-currency, .fx-from').forEach(function (el) { el.textContent = currencySelect.value; });
+    }
+    function updatePreview() {
+      var code = currencySelect.value;
+      var foreign = code !== groupCurrency;
+      fxSection.style.display = foreign ? 'block' : 'none';
+      if (!foreign) return;
+      var id = ++requestId;
+      var params = new URLSearchParams({ currency: code, date: dateInput.value });
+      var minor = toMinor(amountInput.value, exponent());
+      if (minor !== null && amountInput.value !== '') params.set('amount_minor', minor);
+      fxText.textContent = 'Wechselkurs wird ermittelt …';
+      fetch(rateUrl + '?' + params.toString(), { headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })
+        .then(function (res) {
+          if (id !== requestId) return;
+          if (!res.ok) {
+            fxText.textContent = 'Kein automatischer Kurs verfügbar (' + (res.data.error || 'Fehler') + '). Bitte gib einen manuellen Kurs ein.';
+            return;
+          }
+          var d = res.data;
+          var text = '1 ' + d.base + ' = ' + d.rate_display + ' ' + d.quote + ' · Kurs vom ' + d.rate_date.split('-').reverse().join('.') + ' · ' + d.source_label;
+          if (d.converted_display) text += ' · ≈ ' + d.converted_display;
+          fxText.textContent = text;
+        })
+        .catch(function () { if (id === requestId) fxText.textContent = 'Kursvorschau nicht verfügbar. Der Kurs wird beim Speichern ermittelt.'; });
+    }
+    currencySelect.addEventListener('change', function () { updateSteps(); updatePreview(); });
+    dateInput.addEventListener('change', updatePreview);
+    amountInput.addEventListener('change', updatePreview);
+    updateSteps();
+    updatePreview();
+  })();
+</script>
+{% endif %}
 {% endblock %}

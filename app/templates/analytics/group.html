@@ -1,0 +1,272 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import avatar, empty_state, group_header %}
+{% block title %}Analyse – {{ group.name }} – MoneyMates{% endblock %}
+
+{% block content %}
+{% set f = data.filters %}
+{% set k = data.kpis_display %}
+<style>
+  .viz-root {
+    --viz-series-1: #2a78d6;
+    --viz-series-2: #eb6834;
+  }
+  [data-bs-theme="dark"] .viz-root { --viz-series-1: #3987e5; --viz-series-2: #d95926; }
+  .chart-box { position: relative; height: 260px; }
+  .legend-swatch { display: inline-block; width: .75rem; height: .75rem; border-radius: 3px; vertical-align: -1px; background: var(--c-light); }
+  [data-bs-theme="dark"] .legend-swatch { background: var(--c-dark); }
+</style>
+
+{{ group_header(group, 'analytics') }}
+
+<div class="viz-root">
+  <p class="text-muted small mb-3"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Alle Beträge in {{ data.currency }} · Begleichungen werden nicht als Ausgaben gezählt</p>
+
+  <!-- Filter -->
+  <form method="get" class="card p-3 mb-4" aria-label="Auswertung filtern">
+    <div class="row g-2 align-items-end">
+      <div class="col-6 col-md-2">
+        <label for="f-from" class="form-label small mb-1">Von</label>
+        <input type="date" id="f-from" name="from" class="form-control form-control-sm" value="{{ f.start.isoformat() if f.start else '' }}">
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="f-to" class="form-label small mb-1">Bis</label>
+        <input type="date" id="f-to" name="to" class="form-control form-control-sm" value="{{ f.end.isoformat() if f.end else '' }}">
+      </div>
+      <div class="col-6 col-md-3">
+        <label for="f-category" class="form-label small mb-1">Kategorie</label>
+        <select id="f-category" name="category" class="form-select form-select-sm">
+          <option value="">Alle Kategorien</option>
+          {% for c in expense_categories %}
+          <option value="{{ c.key }}" {% if f.category == c.key %}selected{% endif %}>{{ c.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <label for="f-member" class="form-label small mb-1">Mitglied</label>
+        <select id="f-member" name="member" class="form-select form-select-sm">
+          <option value="">Alle Mitglieder</option>
+          {% for uid, name in data.members %}
+          <option value="{{ uid }}" {% if f.member_id == uid %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-primary btn-sm flex-fill"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Filtern</button>
+        {% if f.active %}
+        <a href="{{ url_for('analytics.group', group_id=group.id) }}" class="btn btn-light btn-sm" title="Filter zurücksetzen" aria-label="Filter zurücksetzen"><i class="bi bi-x-lg" aria-hidden="true"></i></a>
+        {% endif %}
+      </div>
+      <div class="col-12 small text-muted d-flex flex-wrap gap-3 mt-2">
+        <span>Schnellauswahl:</span>
+        {% for label, url in quick_ranges %}<a href="{{ url }}">{{ label }}</a>{% endfor %}
+        <a href="{{ url_for('analytics.group', group_id=group.id) }}">Gesamter Zeitraum</a>
+        {% if f.member_id %}<span><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Mit Mitgliedsfilter zeigen Summen und Diagramme den Anteil dieses Mitglieds.</span>{% endif %}
+      </div>
+    </div>
+  </form>
+
+  {% if not data.has_expenses %}
+  <div class="card">
+    {{ empty_state('bi-bar-chart-line', 'Noch keine Ausgaben für eine Auswertung', 'Sobald Ausgaben eingetragen sind, erscheinen hier Kennzahlen und Diagramme.', url_for('expenses.add', group_id=group.id), 'Ausgabe eintragen') }}
+  </div>
+  {% else %}
+
+  <!-- Kennzahlen -->
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-md-6 col-xl-4">
+      <div class="card mm-hero-card h-100"><div class="mm-kpi">
+        <div class="mm-kpi-label"><i class="bi bi-receipt" aria-hidden="true"></i>{{ 'Anteil gesamt' if f.member_id else 'Gesamtausgaben' }}</div>
+        <div class="mm-kpi-value">{{ k.total }}</div>
+        <div class="mm-kpi-sub">{{ data.kpis.count }} Ausgabe{{ '' if data.kpis.count == 1 else 'n' }} · Ø {{ k.average }}</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="card h-100"><div class="mm-kpi">
+      <div class="mm-kpi-label">Von dir bezahlt</div>
+      <div class="mm-kpi-value">{{ k.viewer_paid }}</div>
+    </div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="card h-100"><div class="mm-kpi">
+      <div class="mm-kpi-label">Dein Kostenanteil</div>
+      <div class="mm-kpi-value">{{ k.viewer_share }}</div>
+    </div></div></div>
+    <div class="col-6 col-md-6 col-xl-2"><div class="card h-100"><div class="mm-kpi">
+      <div class="mm-kpi-label">Dein Saldo</div>
+      <div class="mm-kpi-value {% if data.kpis.viewer_balance > 0 %}balance-positive{% elif data.kpis.viewer_balance < 0 %}balance-negative{% endif %}">{{ k.viewer_balance }}</div>
+      <div class="mm-kpi-sub">{{ 'Guthaben' if data.kpis.viewer_balance > 0 else ('Schulden' if data.kpis.viewer_balance < 0 else 'ausgeglichen') }} · Gesamtstand</div>
+    </div></div></div>
+    <div class="col-6 col-md-6 col-xl-2"><div class="card h-100"><div class="mm-kpi">
+      <div class="mm-kpi-label">Rückzahlungen</div>
+      <div class="mm-kpi-value">{{ k.settlement_total }}</div>
+      <div class="mm-kpi-sub">{{ data.kpis.settlement_count }} erfasst</div>
+    </div></div></div>
+  </div>
+
+  {% if not data.has_results %}
+  <div class="alert alert-info d-flex gap-2"><i class="bi bi-funnel mt-1" aria-hidden="true"></i><div>Für die gewählten Filter gibt es keine Ausgaben.</div></div>
+  {% else %}
+  <div class="row g-4 mb-4">
+    <div class="col-lg-5">
+      <div class="card h-100">
+        <div class="card-header"><h2 class="mm-card-title"><i class="bi bi-pie-chart" aria-hidden="true"></i>Kosten nach Kategorie</h2></div>
+        <div class="card-body pt-2">
+          <div class="chart-box" style="height: 220px;"><canvas id="chart-categories" role="img" aria-label="Donutdiagramm: Kosten nach Kategorie, Werte in der Tabelle darunter"></canvas></div>
+          <table class="table table-sm mt-3 mb-0 small">
+            <thead><tr><th>Kategorie</th><th class="text-end">Betrag</th><th class="text-end">Anteil</th></tr></thead>
+            <tbody>
+              {% for row in data.categories %}
+              <tr>
+                <td><span class="legend-swatch me-2" style="--c-light: {{ row.color }}; --c-dark: {{ row.color_dark }};"></span><i class="bi {{ row.icon }} me-1" aria-hidden="true"></i>{{ row.label }}</td>
+                <td class="text-end mm-amount">{{ row.amount_display }}</td>
+                <td class="text-end mm-amount">{{ row.percent }} %</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <div class="card h-100">
+        <div class="card-header"><h2 class="mm-card-title"><i class="bi bi-bar-chart" aria-hidden="true"></i>Bezahlt und Kostenanteil je Mitglied</h2></div>
+        <div class="card-body pt-2">
+          <div class="chart-box"><canvas id="chart-members" role="img" aria-label="Balkendiagramm: bezahlte Beträge und Kostenanteile je Mitglied, Werte in der Tabelle darunter"></canvas></div>
+          <table class="table table-sm mt-3 mb-0 small">
+            <thead><tr><th>Mitglied</th><th class="text-end"><span class="legend-swatch me-1" style="--c-light: #2a78d6; --c-dark: #3987e5;"></span>Bezahlt</th><th class="text-end"><span class="legend-swatch me-1" style="--c-light: #eb6834; --c-dark: #d95926;"></span>Anteil</th></tr></thead>
+            <tbody>
+              {% for row in data.member_rows %}
+              <tr><td>{{ row.name }}</td><td class="text-end mm-amount">{{ row.paid_display }}</td><td class="text-end mm-amount">{{ row.share_display }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-4">
+    <div class="card-header"><h2 class="mm-card-title"><i class="bi bi-graph-up" aria-hidden="true"></i>Ausgaben im Zeitverlauf <span class="text-muted fw-normal small">({{ {'day': 'pro Tag', 'week': 'pro Woche', 'month': 'pro Monat'}[data.charts.timeline.granularity] }})</span></h2></div>
+    <div class="card-body pt-2">
+      <div class="chart-box"><canvas id="chart-timeline" role="img" aria-label="Liniendiagramm: Ausgaben im Zeitverlauf, Werte in der Tabelle"></canvas></div>
+      <details class="mt-2 small">
+        <summary>Als Tabelle anzeigen</summary>
+        <table class="table table-sm mt-2 mb-0">
+          <thead><tr><th>Zeitraum</th><th class="text-end">Ausgaben</th><th class="text-end">Kumuliert</th></tr></thead>
+          <tbody>
+            {% for label in data.charts.timeline.labels %}
+            <tr><td>{{ label }}</td>
+              <td class="text-end mm-amount">{{ '%.*f'|format(data.charts.format.decimals, data.charts.timeline['values'][loop.index0]) }} {{ data.charts.format.symbol }}</td>
+              <td class="text-end mm-amount">{{ '%.*f'|format(data.charts.format.decimals, data.charts.timeline.cumulative[loop.index0]) }} {{ data.charts.format.symbol }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </details>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-header"><h2 class="mm-card-title"><i class="bi bi-wallet2" aria-hidden="true"></i>Aktuelle Schulden und Guthaben <span class="text-muted fw-normal small">(Gesamtstand)</span></h2></div>
+        <ul class="mm-list">
+          {% for row in data.balances %}
+          <li class="d-block">
+            <div class="d-flex align-items-center gap-2">
+              {{ avatar(row.name, 'sm') }}
+              <span class="flex-grow-1 fw-semibold">{{ row.name }}{% if row.is_viewer %} <span class="text-muted fw-normal small">(du)</span>{% endif %}</span>
+              <span class="mm-amount {% if row.amount > 0 %}balance-positive{% elif row.amount < 0 %}balance-negative{% else %}balance-zero{% endif %}">
+                {% if row.amount > 0 %}<i class="bi bi-arrow-up-right me-1" aria-hidden="true"></i>{% elif row.amount < 0 %}<i class="bi bi-arrow-down-right me-1" aria-hidden="true"></i>{% endif %}{{ row.amount_display }}
+              </span>
+            </div>
+            <div class="mm-bar mt-2" aria-hidden="true"><span class="{{ 'mm-bar-positive' if row.amount > 0 else 'mm-bar-negative' }}" style="width: {{ row.width }}%;"></span></div>
+          </li>
+          {% endfor %}
+        </ul>
+        <div class="px-3 pb-3 small text-muted">Offen insgesamt: <strong class="mm-amount">{{ k.open_total }}</strong></div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-header"><h2 class="mm-card-title"><i class="bi bi-send" aria-hidden="true"></i>Vorgeschlagene Ausgleichszahlungen</h2></div>
+        {% if data.suggested_payments %}
+        <ul class="mm-list">
+          {% for p in data.suggested_payments %}
+          <li>
+            <div class="mm-flow mm-list-main">
+              {{ avatar(p['from'], 'sm') }}<span class="fw-semibold">{{ p['from'] }}</span>
+              <i class="bi bi-arrow-right mm-flow-arrow" aria-hidden="true"></i><span class="visually-hidden">zahlt an</span>
+              {{ avatar(p.to, 'sm') }}<span class="fw-semibold">{{ p.to }}</span>
+            </div>
+            <span class="mm-list-amount">{{ p.amount_display }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+          {{ empty_state('bi-check2-all', 'Alles ausgeglichen') }}
+        {% endif %}
+        <div class="p-3 pt-0 mt-auto"><a href="{{ url_for('expenses.settlements', group_id=group.id) }}" class="btn btn-light btn-sm">Zur Abrechnung</a></div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+{% if data.has_results %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+  (function () {
+    if (typeof Chart === 'undefined') return;  // CDN nicht erreichbar: Tabellen bleiben sichtbar
+    var data = {{ data.charts|tojson }};
+    var charts = [];
+    var fmt = function (v) { return v.toFixed(data.format.decimals) + ' ' + data.format.symbol; };
+
+    function render() {
+      charts.forEach(function (c) { c.destroy(); });
+      charts = [];
+      var dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+      var root = getComputedStyle(document.querySelector('.viz-root'));
+      var css = function (name) { return root.getPropertyValue(name).trim(); };
+      Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+      Chart.defaults.color = css('--viz-muted');
+      var grid = { color: css('--viz-grid'), drawTicks: false };
+
+      charts.push(new Chart(document.getElementById('chart-categories'), {
+        type: 'doughnut',
+        data: { labels: data.categories.labels, datasets: [{ data: data.categories.values,
+          backgroundColor: dark ? data.categories.colors_dark : data.categories.colors,
+          borderColor: css('--viz-surface'), borderWidth: data.categories.values.length > 1 ? 2 : 0, hoverOffset: 4 }] },
+        options: { maintainAspectRatio: false, cutout: '62%', plugins: {
+          legend: { position: 'right', labels: { boxWidth: 12, color: css('--viz-text') } },
+          tooltip: { callbacks: { label: function (c) { return ' ' + c.label + ': ' + fmt(c.parsed); } } } } }
+      }));
+
+      charts.push(new Chart(document.getElementById('chart-members'), {
+        type: 'bar',
+        data: { labels: data.members.labels, datasets: [
+          { label: 'Bezahlt', data: data.members.paid, backgroundColor: css('--viz-series-1'), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 28 },
+          { label: 'Kostenanteil', data: data.members.share, backgroundColor: css('--viz-series-2'), borderRadius: 4, borderSkipped: 'start', maxBarThickness: 28 }] },
+        options: { maintainAspectRatio: false, datasets: { bar: { categoryPercentage: 0.7, barPercentage: 0.9 } },
+          interaction: { mode: 'index', intersect: false },
+          scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: grid, border: { display: false }, ticks: { callback: function (v) { return fmt(v); } } } },
+          plugins: { legend: { position: 'top', align: 'end', labels: { boxWidth: 12, color: css('--viz-text') } },
+            tooltip: { callbacks: { label: function (c) { return ' ' + c.dataset.label + ': ' + fmt(c.parsed.y); } } } } }
+      }));
+
+      charts.push(new Chart(document.getElementById('chart-timeline'), {
+        type: 'line',
+        data: { labels: data.timeline.labels, datasets: [{ label: 'Ausgaben', data: data.timeline.values,
+          borderColor: css('--viz-series-1'), backgroundColor: css('--viz-series-1'), borderWidth: 2,
+          pointRadius: 4, pointHoverRadius: 6, pointHitRadius: 12, cubicInterpolationMode: 'monotone', fill: false }] },
+        options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+          scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: grid, border: { display: false }, ticks: { callback: function (v) { return fmt(v); } } } },
+          plugins: { legend: { display: false }, tooltip: { callbacks: {
+            label: function (c) { return ' Ausgaben: ' + fmt(c.parsed.y); },
+            afterLabel: function (c) { return ' Kumuliert: ' + fmt(data.timeline.cumulative[c.dataIndex]); } } } } }
+      }));
+    }
+
+    render();
+    document.addEventListener('mm-theme-change', render);  // Diagramme bei Theme-Wechsel neu zeichnen
+  })();
+</script>
+{% endif %}
+{% endblock %}

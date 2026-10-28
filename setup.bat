@@ -24,4 +24,5 @@ pip install -r requirements.txt
 echo.
 echo Einrichtung abgeschlossen!
 echo Starte die App jetzt mit: start.bat
+echo Praesentation mit Beispieldaten (ohne API-Keys, offline): start-demo.bat
 pause

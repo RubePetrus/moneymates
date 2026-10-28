@@ -1,0 +1,71 @@
+{# Wiederverwendbare UI-Bausteine des MoneyMates-Designsystems #}
+
+{% macro csrf_field() -%}
+  {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+{%- endmacro %}
+
+{% macro avatar(name, size='') -%}
+  <span class="mm-avatar {{ 'mm-avatar-' ~ size if size }} mm-tone-{{ name|avatar_tone }}" aria-hidden="true">{{ name|initials }}</span>
+{%- endmacro %}
+
+{% macro balance_pill(cents, currency) -%}
+  {% if cents > 0 %}
+    <span class="mm-pill mm-pill-positive mm-amount"><i class="bi bi-arrow-up-right" aria-hidden="true"></i>{{ cents|money(currency, signed=True) }}<span class="visually-hidden"> Guthaben</span></span>
+  {% elif cents < 0 %}
+    <span class="mm-pill mm-pill-negative mm-amount"><i class="bi bi-arrow-down-right" aria-hidden="true"></i>{{ cents|money(currency) }}<span class="visually-hidden"> Schulden</span></span>
+  {% else %}
+    <span class="mm-pill mm-pill-neutral mm-amount"><i class="bi bi-check2" aria-hidden="true"></i>{{ 0|money(currency) }}<span class="visually-hidden"> ausgeglichen</span></span>
+  {% endif %}
+{%- endmacro %}
+
+{% macro empty_state(icon, title, text='', action_url='', action_label='', action_icon='bi-plus-lg') -%}
+  <div class="mm-empty">
+    <div class="mm-empty-icon"><i class="bi {{ icon }}" aria-hidden="true"></i></div>
+    <h3>{{ title }}</h3>
+    {% if text %}<p class="mb-3">{{ text }}</p>{% endif %}
+    {% if action_url %}<a href="{{ action_url }}" class="btn btn-primary btn-sm"><i class="bi {{ action_icon }} me-1" aria-hidden="true"></i>{{ action_label }}</a>{% endif %}
+  </div>
+{%- endmacro %}
+
+{# Kopf jeder Gruppenseite: Name, Mitglieder, Einladungscode, Aktionen und Navigation #}
+{% macro group_header(group, active) -%}
+  {% set members = group.members|map(attribute='user')|list %}
+  <a href="{{ url_for('groups.dashboard') }}" class="mm-back"><i class="bi bi-arrow-left" aria-hidden="true"></i>Alle Gruppen</a>
+  <div class="mm-page-header">
+    <div>
+      <div class="mm-eyebrow">Gruppe{% if group.currency is defined %} · {{ group.currency }}{% endif %}</div>
+      <h1>{{ group.name }}</h1>
+      <div class="d-flex align-items-center gap-3 flex-wrap mt-2">
+        <span class="mm-avatar-stack" title="{{ members|map(attribute='username')|join(', ') }}">
+          {% for m in members[:5] %}{{ avatar(m.username, 'sm') }}{% endfor %}
+          {% if members|length > 5 %}<span class="mm-avatar mm-avatar-sm mm-pill-neutral">+{{ members|length - 5 }}</span>{% endif %}
+        </span>
+        <span class="text-muted small">{{ members|length }} Mitglied{{ 'er' if members|length != 1 }}</span>
+        <span class="mm-code">
+          <span class="small text-muted">Code</span>
+          <code class="invite-code">{{ group.invite_code }}</code>
+          <button type="button" class="btn btn-light btn-sm" data-copy="{{ group.invite_code }}" aria-label="Einladungscode kopieren">
+            <i class="bi bi-copy" aria-hidden="true"></i> <span data-copy-label>Kopieren</span>
+          </button>
+        </span>
+      </div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      {% if has_endpoint('receipts.index') %}
+      <a href="{{ url_for('receipts.index', group_id=group.id) }}" class="btn btn-light"><i class="bi bi-camera me-1" aria-hidden="true"></i>Beleg scannen</a>
+      {% endif %}
+      <a href="{{ url_for('expenses.add', group_id=group.id) }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Ausgabe eintragen</a>
+    </div>
+  </div>
+  <nav class="mm-group-nav" aria-label="Bereiche der Gruppe">
+    <a href="{{ url_for('groups.detail', group_id=group.id) }}" {% if active == 'overview' %}aria-current="page"{% endif %}><i class="bi bi-grid" aria-hidden="true"></i>Übersicht</a>
+    <a href="{{ url_for('expenses.settlements', group_id=group.id) }}" {% if active == 'settlements' %}aria-current="page"{% endif %}><i class="bi bi-arrow-left-right" aria-hidden="true"></i>Abrechnung</a>
+    {% if has_endpoint('analytics.group') %}
+    <a href="{{ url_for('analytics.group', group_id=group.id) }}" {% if active == 'analytics' %}aria-current="page"{% endif %}><i class="bi bi-pie-chart" aria-hidden="true"></i>Analyse</a>
+    {% endif %}
+    {% if has_endpoint('receipts.index') %}
+    <a href="{{ url_for('receipts.index', group_id=group.id) }}" {% if active == 'receipts' %}aria-current="page"{% endif %}><i class="bi bi-receipt" aria-hidden="true"></i>Belege</a>
+    {% endif %}
+  </nav>
+  <a href="{{ url_for('expenses.add', group_id=group.id) }}" class="btn btn-primary mm-fab" aria-label="Ausgabe eintragen"><i class="bi bi-plus-lg" aria-hidden="true"></i></a>
+{%- endmacro %}

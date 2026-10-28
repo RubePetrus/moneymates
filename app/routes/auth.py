@@ -83,7 +83,8 @@ def login():
     return render_template('auth/login.html')
 
 
-@auth_bp.route('/logout')
+# Nur per POST (mit CSRF-Token), damit fremde Links/Bilder niemanden abmelden können
+@auth_bp.route('/logout', methods=['POST'])
 @login_required
 def logout():
     logout_user()
