@@ -23,7 +23,7 @@ def _resolve_secret_key(app):
     if key:
         return key
     if os.environ.get('MONEYMATES_ENV', 'development').strip().lower() == 'production':
-        raise RuntimeError('SECRET_KEY muss in Produktion gesetzt sein (siehe .env.example).')
+        raise RuntimeError('SECRET_KEY muss in Produktion gesetzt sein (siehe local.env.template).')
     app.logger.warning(
         'SECRET_KEY ist nicht gesetzt – es wird ein zufälliger Schlüssel verwendet. '
         'Anmeldungen gehen beim Neustart verloren.'

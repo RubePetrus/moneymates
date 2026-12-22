@@ -60,7 +60,7 @@ Die Demo setzt du zurück, indem du `instance\moneymates-demo.db` löschst und n
 
 ## Konfiguration (optional)
 
-`.env.example` nach `.env` kopieren. **Für den Prototyp ist kein API-Key erforderlich.**
+Für den lokalen Flask-Start `local.env.template` nach `.env` kopieren. Auf Cloudflare erzeugt der Worker den `SECRET_KEY` selbst. **Für den Prototyp ist kein API-Key erforderlich.**
 
 | Variable | Zweck |
 |---|---|
