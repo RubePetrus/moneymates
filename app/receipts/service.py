@@ -21,7 +21,7 @@ from app.currency.service import RateUnavailable, apply_conversion, convert_for_
 from app.models import Expense, ExpenseParticipant, Receipt, ReceiptItem, ReceiptItemAssignment
 from app.receipts.allocation import AllocationError, Line, compute_shares
 from app.receipts.extraction import ITEM_KINDS, ExtractionError, RecognitionUnavailable
-from app.receipts.images import delete_image_file, image_path, normalize_image, read_upload, store_image
+from app.receipts.images import delete_image_file, normalize_image, read_image, read_upload, store_image
 from app.receipts.parsing import (parse_cents, parse_currency, parse_extracted_items, parse_iso_date,
                                   sum_known)
 from app.receipts.providers import get_extractor
@@ -79,7 +79,7 @@ def run_extraction(receipt, jpeg_bytes=None):
         return receipt
 
     if jpeg_bytes is None:
-        jpeg_bytes = image_path(receipt.image_filename).read_bytes()
+        jpeg_bytes = read_image(receipt.image_filename)
 
     receipt.provider = extractor.name
     try:

@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, redirect, url_for, request, flash
+from flask import Blueprint, current_app, render_template, redirect, url_for, request, flash
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
 from app import db
@@ -48,7 +48,7 @@ def register():
         user = User(
             username=username,
             email=email,
-            password=generate_password_hash(password)
+            password=current_app.config.get('HASH_PASSWORD', generate_password_hash)(password)
         )
         db.session.add(user)
         db.session.commit()
@@ -70,7 +70,8 @@ def login():
 
         user = User.query.filter_by(username=username).first()
 
-        if not user or not check_password_hash(user.password, password):
+        verify = current_app.config.get('VERIFY_PASSWORD', check_password_hash)
+        if not user or not verify(user.password, password):
             flash('Benutzername oder Passwort falsch.', 'danger')
             return render_template('auth/login.html')
 

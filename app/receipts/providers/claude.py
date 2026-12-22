@@ -90,12 +90,16 @@ class ClaudeReceiptExtractor(ReceiptExtractor):
         except anthropic.APIConnectionError as exc:
             raise ExtractionError('Die Belegerkennung ist nicht erreichbar.') from exc
 
-        if response.stop_reason == 'refusal':
+        text = next((block.text for block in response.content if block.type == 'text'), '')
+        return self.parse_response(response.stop_reason, text)
+
+    @staticmethod
+    def parse_response(stop_reason, text):
+        if stop_reason == 'refusal':
             raise ExtractionError('Die Belegerkennung hat die Verarbeitung dieses Bildes abgelehnt.')
-        if response.stop_reason == 'max_tokens':
+        if stop_reason == 'max_tokens':
             raise ExtractionError('Die Antwort der Belegerkennung war unvollständig.')
 
-        text = next((block.text for block in response.content if block.type == 'text'), '')
         try:
             data = json.loads(text)
         except ValueError as exc:

@@ -1,4 +1,5 @@
 from datetime import date
+from io import BytesIO
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
@@ -11,7 +12,7 @@ from app.currency.money import format_money
 from app.receipts import service
 from app.receipts.demo import DEMO_BY_KEY, DEMO_RECEIPTS
 from app.receipts.extraction import ITEM_KINDS
-from app.receipts.images import (ACCEPT_ATTRIBUTE, InvalidImage, allowed_formats_label, image_path,
+from app.receipts.images import (ACCEPT_ATTRIBUTE, InvalidImage, allowed_formats_label, read_image,
                                  max_upload_bytes)
 from app.receipts.parsing import sum_known
 from app.receipts.providers import get_extractor
@@ -162,10 +163,11 @@ def image(group_id, receipt_id):
     receipt = _get_receipt(group, receipt_id)
     if not receipt.image_filename:
         abort(404)
-    path = image_path(receipt.image_filename)
-    if not path.exists():
+    try:
+        data = read_image(receipt.image_filename)
+    except FileNotFoundError:
         abort(404)
-    response = send_file(path, mimetype='image/jpeg', max_age=0, conditional=False)
+    response = send_file(BytesIO(data), mimetype='image/jpeg', max_age=0, conditional=False)
     response.headers['Cache-Control'] = 'private, no-store'
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['Content-Disposition'] = 'inline'

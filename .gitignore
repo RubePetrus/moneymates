@@ -15,3 +15,13 @@ __pycache__/
 .claude/
 CLAUDE.md
 CLAUDE.local.md
+
+# Cloudflare
+node_modules/
+.wrangler/
+.dev.vars*
+.venv-workers/
+python_modules/
+cloudflare/src/app/
+cloudflare/public/
+cloudflare/wrangler.jsonc

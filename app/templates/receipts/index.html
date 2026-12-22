@@ -15,6 +15,10 @@
         <label for="receipt" class="form-label">Foto des Kassenbons oder der Rechnung</label>
         <input class="form-control" type="file" id="receipt" name="receipt" accept="{{ accept }}" capture="environment" required aria-describedby="receipt-help">
         <div class="form-text" id="receipt-help">Erlaubt: {{ formats }} · maximal {{ max_mb }} MB. Standortdaten und andere Metadaten werden beim Hochladen entfernt.</div>
+        {% if config.RECEIPT_MAX_PIXELS %}
+        <div class="form-text">Große Fotos werden vor dem Hochladen im Browser verkleinert.</div>
+        <script defer src="{{ url_for('static', filename='js/receipt-resize.js') }}"></script>
+        {% endif %}
 
         {% if extractor and extractor.sends_data_externally %}
         <div class="alert alert-light border small mt-3 mb-0 d-flex gap-2">

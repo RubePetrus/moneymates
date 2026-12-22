@@ -61,7 +61,7 @@ def normalize_image(data):
             width, height = probe.size
             if image_format not in ALLOWED_FORMATS:
                 raise InvalidImage(f'Nicht unterstütztes Dateiformat. Erlaubt sind: {allowed_formats_label()}.')
-            if width * height > MAX_PIXELS:
+            if width * height > current_app.config.get('RECEIPT_MAX_PIXELS', MAX_PIXELS):
                 raise InvalidImage('Das Bild ist zu groß (Auflösung).')
             probe.verify()
 
@@ -101,19 +101,29 @@ def upload_dir():
 
 def store_image(jpeg_bytes):
     filename = f'{secrets.token_hex(16)}.jpg'
-    (upload_dir() / filename).write_bytes(jpeg_bytes)
+    store = current_app.extensions.get('receipt_storage')
+    if store is None:
+        (upload_dir() / filename).write_bytes(jpeg_bytes)
+    else:
+        store.put(filename, jpeg_bytes)
     return filename
 
 
-def image_path(filename):
-    if not filename or not _FILENAME_RE.match(filename):
+def read_image(filename):
+    if not filename or not _FILENAME_RE.fullmatch(filename):
         raise ValueError('Ungültiger Dateiname.')
-    return upload_dir() / filename
+    store = current_app.extensions.get('receipt_storage')
+    if store is not None:
+        return store.read(filename)
+    return (upload_dir() / filename).read_bytes()
 
 
 def delete_image_file(filename):
     """Löscht die Bilddatei; eine bereits fehlende Datei gilt als gelöscht."""
-    try:
-        image_path(filename).unlink(missing_ok=True)
-    except ValueError:
-        pass
+    if not filename or not _FILENAME_RE.fullmatch(filename):
+        return
+    store = current_app.extensions.get('receipt_storage')
+    if store is not None:
+        store.delete(filename)
+    else:
+        (upload_dir() / filename).unlink(missing_ok=True)

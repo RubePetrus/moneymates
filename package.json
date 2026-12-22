@@ -1,0 +1,14 @@
+{
+  "name": "moneymates",
+  "private": true,
+  "scripts": {
+    "build": "node cloudflare/prepare.mjs",
+    "dev": "wrangler dev --port 8793 --persist-to cloudflare/.wrangler/state",
+    "deploy": "wrangler deploy",
+    "check": "wrangler deploy --dry-run",
+    "test:worker": "node cloudflare/smoke.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

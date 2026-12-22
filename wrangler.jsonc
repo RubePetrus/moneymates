@@ -1,0 +1,15 @@
+{
+  "name": "moneymates",
+  "main": "cloudflare/src/worker.py",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["python_workers"],
+  "build": { "command": "npm run build", "watch_dir": "app" },
+  "assets": { "directory": "./cloudflare/public" },
+  "durable_objects": {
+    "bindings": [{ "name": "MONEY", "class_name": "MoneyMates" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MoneyMates"] }],
+  "rules": [
+    { "type": "Data", "globs": ["**/*.png"], "fallthrough": true }
+  ]
+}
