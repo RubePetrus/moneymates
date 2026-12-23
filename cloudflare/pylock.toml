@@ -56,6 +56,11 @@ version = "12.2.0"
 wheels = [{ url = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/pillow-12.2.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl", hashes = { sha256 = "e29838b7a756e4ee0f27a9cfa9a387ee0dfa2e9dd44be2dd595130b9f9d93ac3" } }]
 
 [[packages]]
+name = "pycryptodome"
+version = "3.23.0"
+wheels = [{ url = "https://cdn.jsdelivr.net/pyodide/v314.0.7/full/pycryptodome-3.23.0-cp37-abi3-pyemscripten_2026_0_wasm32.whl", hashes = { sha256 = "67b86abb0de02dceebf422d10fc6e0e3754aea08626d1957e6fe69b75cbf644d" } }]
+
+[[packages]]
 name = "python-dotenv"
 version = "1.2.4"
 wheels = [{ url = "https://files.pythonhosted.org/packages/60/d1/38f3a3405989a89ac18390803e70c6ad7c7760da4f9b83cbeca0c44a0c72/python_dotenv-1.2.4-py3-none-any.whl", upload-time = 2026-10-01T05:36:08Z, size = 23266, hashes = { sha256 = "42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc" } }]

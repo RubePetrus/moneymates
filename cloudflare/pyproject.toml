@@ -9,4 +9,5 @@ dependencies = [
     "Flask-WTF>=1.2,<2",
     "python-dotenv>=1,<2",
     "Pillow>=11",
+    "pycryptodome>=3.23,<4",
 ]

@@ -3,7 +3,11 @@
   "main": "cloudflare/src/worker.py",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["python_workers"],
-  "build": { "command": "npm run build", "watch_dir": "app" },
+  "observability": { "logs": { "enabled": true, "invocation_logs": false } },
+  "build": {
+    "command": "npm run build",
+    "watch_dir": ["app", "cloudflare/src/worker.py", "cloudflare/pyproject.toml"]
+  },
   "assets": { "directory": "./cloudflare/public" },
   "durable_objects": {
     "bindings": [{ "name": "MONEY", "class_name": "MoneyMates" }]

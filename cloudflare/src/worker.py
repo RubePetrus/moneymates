@@ -4,11 +4,12 @@ import hashlib
 import hmac
 import json
 import secrets
+import traceback
 from decimal import Decimal
 
 import js
-from pyodide.ffi import JsException, create_proxy, run_sync, to_js
-from workers import DurableObject, WorkerEntrypoint, wsgi
+from pyodide.ffi import JsException, create_proxy, run_sync
+from workers import DurableObject, Response, WorkerEntrypoint, wsgi
 
 from app import create_app, db
 from app.currency.rates import FrankfurterProvider, RateUnavailable
@@ -19,22 +20,36 @@ from app.receipts.providers.claude import ClaudeReceiptExtractor, DEFAULT_MODEL
 from app.upgrades import run_upgrades
 
 
+def log_failure(request, stage, error):
+    # Keine Fehlermeldung mit SQL-Parametern, Cookies oder Formulardaten ausgeben.
+    frames = traceback.extract_tb(error.__traceback__)
+    print(json.dumps({
+        'stage': stage,
+        'ray': request.headers.get('cf-ray'),
+        'error': type(error).__name__,
+        'frames': [f'{f.name}:{f.lineno}' for f in frames[-8:]],
+    }))
+
+
 class Default(WorkerEntrypoint):
     async def fetch(self, request):
-        return await self.env.MONEY.getByName("main").fetch(request)
+        try:
+            return await self.env.MONEY.getByName("main").fetch(request)
+        except Exception as exc:
+            log_failure(request, 'worker', exc)
+            return Response(
+                'MoneyMates ist gerade nicht erreichbar. Bitte lade die Seite erneut.',
+                status=503, headers={'Cache-Control': 'no-store'},
+            )
 
 
-# Pyodide liefert weder hashlib.scrypt noch hashlib.pbkdf2_hmac.
+# Die Web-Crypto-Obergrenze für PBKDF2 unterscheidet sich zwischen
+# Wrangler und Cloudflare. Dasselbe Verfahren und Speicherformat beibehalten.
 def derive(password, salt):
-    subtle = js.crypto.subtle
-    key = run_sync(subtle.importKey('raw', to_js(password.encode()), 'PBKDF2',
-                                    False, to_js(['deriveBits'])))
-    params = js.Object.new()
-    params.name = 'PBKDF2'
-    params.hash = 'SHA-256'
-    params.iterations = 600000
-    params.salt = to_js(salt.encode())
-    return bytes(run_sync(subtle.deriveBits(params, key, 256)).to_py()).hex()
+    from Crypto.Hash import SHA256
+    from Crypto.Protocol.KDF import PBKDF2
+    return PBKDF2(password.encode(), salt.encode(), dkLen=32, count=600000,
+                  hmac_hash_module=SHA256).hex()
 
 
 def hash_password(password):
@@ -43,8 +58,11 @@ def hash_password(password):
 
 
 def verify_password(stored, password):
-    method, salt, digest = stored.split('$')
-    return method == 'pbkdf2:sha256:600000' and hmac.compare_digest(digest, derive(password, salt))
+    method, _, payload = stored.partition('$')
+    salt, _, digest = payload.partition('$')
+    if method != 'pbkdf2:sha256:600000' or not salt or len(digest) != 64 or not digest.isascii():
+        return False
+    return hmac.compare_digest(digest, derive(password, salt))
 
 
 class WorkerRates(FrankfurterProvider):
@@ -161,6 +179,7 @@ class MoneyMates(DurableObject):
         self.store = Storage(self.ctx.storage)
         self.app = create_app({
             'SQLALCHEMY_DATABASE_URI': 'sqlite://',
+            'PROPAGATE_EXCEPTIONS': True,
             'SECRET_KEY': self.store.secret,
             'SESSION_COOKIE_SECURE': True,
             'SESSION_COOKIE_SAMESITE': 'Lax',
@@ -172,6 +191,14 @@ class MoneyMates(DurableObject):
             'RECEIPT_PROVIDER': 'demo',
         })
         self.app.extensions['receipt_storage'] = self.store
+
+        @self.app.after_request
+        def prevent_session_caching(response):
+            # HTML und Weiterleitungen können sitzungsgebundene CSRF-Tokens enthalten.
+            if response.mimetype == 'text/html':
+                response.cache_control.no_store = True
+            return response
+
         set_rate_provider(self.app, WorkerRates())
         key = getattr(self.env, 'ANTHROPIC_API_KEY', None)
         if key:
@@ -183,14 +210,17 @@ class MoneyMates(DurableObject):
         # Auch während externer Kursabfragen nur eine DB-Transaktion gleichzeitig.
         async with self.lock:
             before = self.store.sqlite.total_changes
+            stage = 'flask'
             try:
                 response = await wsgi.fetch(self.app, request, self.env)
                 if response.status >= 500:
                     raise RuntimeError('Flask-Fehler')
                 if self.store.sqlite.total_changes != before:
+                    stage = 'save'
                     self.store.save()
                 return response
-            except BaseException:
+            except BaseException as exc:
+                log_failure(request, stage, exc)
                 self.ctx.abort('Vorgang abgebrochen, letzten gespeicherten Stand neu laden')
             finally:
                 self.store.pending.clear()

@@ -34,11 +34,22 @@ if (process.argv.includes('--resume')) {
   await request('/');
   await request('/static/style.css');
   const username = 'local-' + crypto.randomUUID();
-  const password = crypto.randomUUID();
+  const password = 'Prüfung!' + crypto.randomUUID();
   assert.equal(await post('/register', {
     username, password, password2: password, email: username + '@example.org',
   }), '/login');
+  const login = await request('/login');
+  assert.match(login.headers.get('cache-control') ?? '', /no-store/);
+  const invalid = await login.text();
+  const wrong = new URLSearchParams({
+    username, password: crypto.randomUUID(),
+    csrf_token: invalid.match(/name="csrf_token" value="([^"]+)"/)[1],
+  });
+  assert.match(await (await request('/login', wrong)).text(), /Benutzername oder Passwort falsch/);
   assert.equal(await post('/login', { username, password }), '/dashboard');
+  const dashboard = await (await request('/dashboard')).text();
+  assert.ok(dashboard.includes('Hallo, ' + username));
+  assert.match(dashboard, /Du bist noch in keiner Gruppe/);
   group = await post('/groups/create', { name: 'Testgruppe', currency: 'EUR' });
   assert.match(group, /^\/groups\/\d+$/);
   const path = group + '/expenses/add';
@@ -64,6 +75,7 @@ if (process.argv.includes('--resume')) {
   await request(uploaded + '/image', null, 404);
   writeFileSync(state, JSON.stringify({ cookie, group, receipt }));
 }
+assert.match(await (await request('/dashboard')).text(), /Testgruppe/);
 assert.match(await (await request(group)).text(), /Testessen/);
 await request(group + '/analytics');
 assert.match(await (await request(receipt)).text(), /Trattoria/i);
